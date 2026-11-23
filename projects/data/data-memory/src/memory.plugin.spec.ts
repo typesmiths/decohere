@@ -12,8 +12,8 @@ import {
 	Repository,
 } from "@decohere/data";
 import { describe, expect, it } from "vitest";
-import { mapEntity, memory, type MemoryModuleConfig } from "../src/index.js";
-import { Book, book, entities, Shelf, shelf } from "./model.js";
+import { mapEntity, memory, type MemoryModuleConfig } from "./index.js";
+import { Book, book, entities, Shelf, shelf } from "../tests/model.js";
 
 @injectable()
 class ShelfRepository extends Repository<Shelf> {

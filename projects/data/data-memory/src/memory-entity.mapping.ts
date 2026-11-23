@@ -1,7 +1,6 @@
 import {
 	type ChildKeys,
 	type ChildrenModel,
-	DataConfigurationError,
 	type EntityClass,
 	type EntityModel,
 	type FieldKeys,
@@ -94,79 +93,3 @@ export function mapEntity<T extends object>(
 		lazy: options.lazy ?? [],
 	};
 }
-
-/**
- * Check the mappings fit together, so a mistake fails when the app is built rather than at the
- * first query: every key, reference and child names something mapped.
- */
-function check(entities: readonly MemoryEntity[]): Map<EntityClass, MemoryEntity> {
-	const byType = new Map<EntityClass, MemoryEntity>();
-	for (const entity of entities) {
-		if (byType.has(entity.type)) {
-			throw new DataConfigurationError(`${entity.name} is mapped twice`);
-		}
-		byType.set(entity.type, entity);
-	}
-	const mapped = (owner: MemoryEntity, prop: string, target: EntityClass) => {
-		const found = byType.get(target);
-		if (found == null) {
-			throw new DataConfigurationError(
-				`${owner.name}.${prop} points at ${target.name}, which isn't mapped: add it to entities`,
-			);
-		}
-		return found;
-	};
-	for (const entity of entities) {
-		const { name } = entity;
-		const isReference = (prop: string) => entity.references.some((r) => r.prop === prop);
-		if (entity.key.length === 0) {
-			throw new DataConfigurationError(`${name} has no key`);
-		}
-		if (entity.generated && (entity.key.length !== 1 || entity.key[0] !== entity.generated)) {
-			throw new DataConfigurationError(
-				`${name}.${entity.generated} is generated, so it must be the whole key`,
-			);
-		}
-		for (const ref of entity.references) {
-			if (entity.fields.includes(ref.prop)) {
-				throw new DataConfigurationError(
-					`${name}.${ref.prop} is both a field and a reference`,
-				);
-			}
-			const target = mapped(entity, ref.prop, ref.target);
-			if (target.key.length !== 1) {
-				throw new DataConfigurationError(
-					`${name}.${ref.prop} references ${target.name}, whose key is composite: a reference must point at a single key`,
-				);
-			}
-		}
-		for (const spec of entity.children) {
-			const child = mapped(entity, spec.prop, spec.target);
-			const parentRef = child.references.find((r) => r.prop === spec.parentRef);
-			if (parentRef == null || parentRef.target !== entity.type) {
-				throw new DataConfigurationError(
-					`${name}.${spec.prop}: ${child.name}.${spec.parentRef} must be a reference to ${name}`,
-				);
-			}
-		}
-		for (const prop of entity.key) {
-			if (!entity.fields.includes(prop) && !isReference(prop)) {
-				throw new DataConfigurationError(`${name}'s key ${prop} isn't mapped`);
-			}
-		}
-		for (const prop of entity.lazy ?? []) {
-			if (
-				!entity.fields.includes(prop) ||
-				entity.key.includes(prop) ||
-				prop === entity.version
-			) {
-				throw new DataConfigurationError(
-					`${name}.${prop} is lazy, so it must be one of fields, and not the key or the version`,
-				);
-			}
-		}
-	}
-	return byType;
-}
-
-export const memoryEntities = { check };

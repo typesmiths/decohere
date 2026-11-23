@@ -57,6 +57,13 @@ What differs: strings compare and sort by code unit, not by the database's colla
 
 For contributors to Decohere: how the package is laid out and tested. Using it needs nothing below.
 
-`data-memory` implements data's `RowStore` in the process, under data's `TrackingUnitOfWork`. `src/` is flat: `memory.plugin.ts` (`memory(...)`), `memory-entity.ts` (`mapEntity`, the mapping), `memory.row-store.ts` (`MemoryRowStore`) and `memory.store.ts` (`MemoryStore` and its transactions: keys, locks and copies).
+`data-memory` implements data's `RowStore` in the process, under data's `TrackingUnitOfWork`. `src/` is flat, one thing per file, named for it and its role ([ADR 0027](../../../docs/contributing/adr/0027-code-design.md)):
 
-Its canonical suite is data's unit-of-work contract: the cases run on it in `projects/data/data/tests/unit-of-work.contract.spec.ts`, in `pnpm test` ([testing](../../../docs/contributing/testing/README.md#canonical-suite-ownership)). Here, `tests/memory.store.spec.ts` covers the store's keys, locks and copies, and `tests/memory.plugin.spec.ts` the plugin. Specs are in `tests/` today and move beside the code ([ADR 0027](../../../docs/contributing/adr/0027-code-design.md)).
+- `memory.plugin.ts`: `memory(...)`, which registers a store and a unit of work per data source.
+- `memory-entity.mapping.ts`: `mapEntity` and the mapping's types.
+- `memory-mappings.registry.ts`: `MemoryMappings`, a data source's mapped classes, checked to fit together when the app is built.
+- `memory-row-store.provider.ts`: `MemoryRowStore`, data's `RowStore` contract over the store.
+- `memory-store.service.ts`: `MemoryStore`, the rows of one data source: keys, locks and copies.
+- `memory-transaction.entity.ts`: `MemoryTransaction`, one transaction's writes and locks.
+
+Its canonical suite is data's unit-of-work contract: the cases run on it in `projects/data/data/tests/unit-of-work.contract.spec.ts`, in `pnpm test` ([testing](../../../docs/contributing/testing/README.md#canonical-suite-ownership)). Here, `memory-store.service.spec.ts` covers the store's keys, locks and copies, and `memory.plugin.spec.ts` the plugin, each beside the file it tests. The model they share is `tests/model.ts`: a test-only helper stays in `tests/` until forge's release build leaves such files out of `src/` (ADR 0027).

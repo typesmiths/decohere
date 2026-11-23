@@ -7,9 +7,9 @@ import {
 	type OutboxMapper,
 	TrackingUnitOfWork,
 } from "@decohere/data";
-import type { MemoryEntity } from "./memory-entity.js";
-import { MemoryRowStore } from "./memory.row-store.js";
-import { MemoryStore } from "./memory.store.js";
+import type { MemoryEntity } from "./memory-entity.mapping.js";
+import { MemoryRowStore } from "./memory-row-store.provider.js";
+import { MemoryStore } from "./memory-store.service.js";
 
 export type MemoryModuleConfig = {
 	/** The data source's name, as `@injectUnitOfWork(name)` asks for it. Required when there are several. */

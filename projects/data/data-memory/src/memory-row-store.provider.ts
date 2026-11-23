@@ -6,7 +6,8 @@ import {
 	type RowQuery,
 	type RowStore,
 } from "@decohere/data";
-import type { MemoryStore, MemoryTransaction } from "./memory.store.js";
+import type { MemoryStore } from "./memory-store.service.js";
+import type { MemoryTransaction } from "./memory-transaction.entity.js";
 
 /**
  * The memory provider's share of the unit of work: one transaction at a time on a
