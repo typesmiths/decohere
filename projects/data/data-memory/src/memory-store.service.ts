@@ -7,7 +7,9 @@ import {
 	type Row,
 	type RowQuery,
 } from "@decohere/data";
-import { type MemoryEntity, memoryEntities } from "./memory-entity.js";
+import type { MemoryEntity } from "./memory-entity.mapping.js";
+import { MemoryMappings } from "./memory-mappings.registry.js";
+import { MemoryTransaction } from "./memory-transaction.entity.js";
 
 /**
  * Row locks, as Postgres takes them: a reference check takes `key-share` on the row it points at,
@@ -23,38 +25,13 @@ const CONFLICTS: Record<LockMode, readonly LockMode[]> = {
 };
 const STRENGTH: Record<LockMode, number> = { "key-share": 0, "no-key-update": 1, update: 2 };
 
-/** One transaction: its writes, kept apart until commit, and the row locks it holds. */
-export class MemoryTransaction {
-	/** Per class, by key: the row as this transaction wrote it, or null where it deleted one. */
-	public readonly writes = new Map<EntityClass, Map<string, Row | null>>();
-	public readonly held: { type: EntityClass; key: string }[] = [];
-	/** The transactions holding locks this one waits for. */
-	public waitingFor = new Set<MemoryTransaction>();
-	/** The error that aborted it: after a failed statement, as in Postgres, it only rolls back. */
-	public aborted: unknown;
-	public finished = false;
-	public readonly done: Promise<void>;
-	private settle!: () => void;
-
-	public constructor() {
-		this.done = new Promise((resolve) => {
-			this.settle = resolve;
-		});
-	}
-
-	public finish() {
-		this.finished = true;
-		this.settle();
-	}
-}
-
 /**
  * The rows of one data source, held in the process. Reads see what is committed plus their own
  * transaction's writes (read committed); a commit applies a transaction's writes in one step.
  * Rows are copied in and out, so an object held outside can't change what is stored.
  */
 export class MemoryStore {
-	private readonly models: Map<EntityClass, MemoryEntity>;
+	private readonly mappings: MemoryMappings;
 	private readonly tables = new Map<EntityClass, Map<string, Row>>();
 	private readonly sequences = new Map<EntityClass, number>();
 	private readonly locks = new Map<
@@ -63,17 +40,11 @@ export class MemoryStore {
 	>();
 
 	public constructor(entities: readonly MemoryEntity[]) {
-		this.models = memoryEntities.check(entities);
+		this.mappings = new MemoryMappings(entities);
 	}
 
 	public model(type: EntityClass): MemoryEntity {
-		const model = this.models.get(type);
-		if (model == null) {
-			throw new DataConfigurationError(
-				`${type.name} isn't mapped: add mapEntity(${type.name}, …) to memory()'s entities`,
-			);
-		}
-		return model;
+		return this.mappings.get(type);
 	}
 
 	public begin(): MemoryTransaction {
@@ -404,15 +375,10 @@ export class MemoryStore {
 			return found;
 		}
 		const value = row[parent.key[0]];
-		for (const child of this.models.values()) {
-			for (const ref of child.references) {
-				if (ref.target !== parent.type) {
-					continue;
-				}
-				for (const [key, candidate] of this.rows(tx, child.type)) {
-					if (equal(candidate[ref.prop], value)) {
-						found.push({ child, ref, key, row: candidate });
-					}
+		for (const { child, ref } of this.mappings.referencesTo(parent.type)) {
+			for (const [key, candidate] of this.rows(tx, child.type)) {
+				if (equal(candidate[ref.prop], value)) {
+					found.push({ child, ref, key, row: candidate });
 				}
 			}
 		}

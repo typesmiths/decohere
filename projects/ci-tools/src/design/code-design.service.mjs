@@ -225,14 +225,15 @@ function isExported(statement) {
 }
 
 /**
- * Plugin factories, decorators, define… helpers and is/has predicates are the loose functions
+ * Plugin factories, decorators, define… (and map…) helpers and is/has predicates are the loose functions
  * ADR 0027 keeps.
  *
  * @param {string} name
  * @param {ts.FunctionLikeDeclaration} fn
  */
 function isAllowedFunction(name, fn) {
-	if (/^(is|has)[A-Z]/.test(name) || /^define[A-Z]/.test(name)) {
+	// `map…` too: ADR 0027 names `mapEntity` among the define helpers, as its result is data.
+	if (/^(is|has)[A-Z]/.test(name) || /^(define|map)[A-Z]/.test(name)) {
 		return true;
 	}
 	const returns = fn.type?.getText() ?? "";

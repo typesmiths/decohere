@@ -13,6 +13,7 @@ const STANDARDS = [
 	"| --- | --- | --- |",
 	"| `.service.ts` | a class that does one job | `trading.service.ts` |",
 	"| `.value.ts` | a value with no identity | `money.value.ts` |",
+	"| `.mapping.ts` | how one shape maps onto another | `order.mapping.ts` |",
 	"| `.plugin.ts`, `.state.ts` | a plugin factory; one state of a State pattern | `memory.plugin.ts` |",
 	"",
 ].join("\n");
@@ -119,6 +120,14 @@ describe("design:check", () => {
 				"export function defineRoute(r: unknown) { return r; }",
 				"export const isRoute = (r: unknown) => r != null;",
 			].join("\n"),
+		});
+		expect(run().code).toBe(0);
+	});
+
+	it("keeps a map… helper, as ADR 0027 keeps mapEntity among the define helpers", () => {
+		seed({
+			...CLEAN,
+			"src/order.mapping.ts": "export function mapEntity(type: unknown) { return { type }; }",
 		});
 		expect(run().code).toBe(0);
 	});
