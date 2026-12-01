@@ -17,6 +17,19 @@ export class RequestContextService {
 		return this.storage.run(context, work);
 	}
 
+	/**
+	 * Run `work` outside the request, for work the request starts but doesn't wait for: a timer, an
+	 * event handed to listeners, a background loop. Everything `work` starts, and everything it
+	 * awaits, has no request context, so its log lines carry neither the request's id nor its
+	 * principal. Outside a request it just runs `work`.
+	 *
+	 * @example
+	 * requestContext.detach(() => setTimeout(() => reminders.send(order), 60_000));
+	 */
+	public detach<T>(work: () => T): T {
+		return this.storage.exit(work);
+	}
+
 	/** The request being served by the code that calls this, or `undefined` outside one. */
 	public getCurrent(): RequestContext | undefined {
 		return this.storage.getStore();

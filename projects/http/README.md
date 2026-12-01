@@ -82,6 +82,22 @@ The id is the client's `x-request-id`, or one generated for the request, and the
 
 To read it yourself, for auditing or to pass the id on to another service, call `requestContext.getCurrent()`. It returns `{ requestId, principalId? }`, or `undefined` outside a request.
 
+### Work that outlives the request
+
+The context follows everything a request starts, including a timer, an event handed to listeners or a loop it doesn't wait for. Without a hand-off, that work keeps logging the request's id and the user's `principalId` long after the response has gone. Start such work in `requestContext.detach(...)`, and it runs with no request context:
+
+```ts
+@Post()
+public async place(@Request("body") order: PlaceOrder) {
+	const placed = await this.orders.place(order);
+	requestContext.detach(() => setTimeout(() => this.reminders.send(placed), 60_000));
+	requestContext.detach(() => this.events.emit("order-placed", placed));
+	return placed;
+}
+```
+
+`detach` returns what its function returns, and outside a request it just runs it. Work the request awaits stays inside it, so don't detach that: its lines belong to the request.
+
 `http(...)` does this with Node's `AsyncLocalStorage`, and hands the fields to scribe through `scribe.addContextSource` ([scribe: context sources](../scribe/README.md#context-sources)).
 
 ## Serving a built UI

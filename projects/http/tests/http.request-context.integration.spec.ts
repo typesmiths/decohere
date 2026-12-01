@@ -7,12 +7,19 @@ import { inject, injectable } from "@decohere/crucible/decorators";
 import { scribe } from "@decohere/scribe";
 import { CaptureAdapter } from "@decohere/scribe/testing";
 import axios from "axios";
+import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthConfig } from "../src/auth/auth.config.js";
 import { auth } from "../src/auth/auth.plugin.js";
 import { http } from "../src/http/http.plugin.js";
 import { FastifyProvider } from "@decohere/http-fastify";
-import { Authorize, Controller, Get, REQUEST_ID_HEADER } from "../src/routing/index.js";
+import {
+	Authorize,
+	Controller,
+	Get,
+	REQUEST_ID_HEADER,
+	requestContext,
+} from "../src/routing/index.js";
 import { Sse, type SseStream } from "../src/sse/index.js";
 import { bootModule } from "../src/testing/index.js";
 import { startTestApp } from "../src/testing/index.js";
@@ -59,6 +66,39 @@ class TickController {
 			log.info("tick sent");
 			yield String(n);
 		}
+	}
+}
+
+/** Resolves once a line with `msg` has been written, so a test can wait for work that outlives its request. */
+function lineWritten(capture: CaptureAdapter, msg: string): Promise<void> {
+	return vi.waitFor(() => {
+		expect(capture.entries.map((entry) => entry.msg)).toContain(msg);
+	});
+}
+
+@Controller({ prefix: "/reminders" })
+class ReminderController {
+	@Authorize("read", "Order")
+	@Get()
+	public arm() {
+		requestContext.detach(() => setTimeout(() => log.info("reminder sent"), 20));
+		return { armed: true };
+	}
+}
+
+const orderEvents = new EventEmitter();
+orderEvents.on("order-placed", async () => {
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	log.info("receipt emailed");
+});
+
+@Controller({ prefix: "/checkout" })
+class CheckoutController {
+	@Get()
+	public checkout() {
+		log.info("checked out");
+		requestContext.detach(() => orderEvents.emit("order-placed"));
+		return { checkedOut: true };
 	}
 }
 
@@ -164,5 +204,39 @@ describe("request context in log lines", () => {
 
 		const line = capture.entries.find((entry) => entry.msg === "between requests");
 		expect(line?.fields).not.toHaveProperty("requestId");
+	});
+
+	it("a timer the request detaches logs without the request's id or principal", async () => {
+		vi.stubEnv("NODE_ENV", "development");
+		app = await Builder.create(new ServiceContainerBuilder())
+			.withServices((services) =>
+				services.registerSingleton(ConfigurationServiceToken, new DevStaticConfigService()),
+			)
+			.use(http(FastifyProvider, { controllers: [ReminderController] }))
+			.use(auth())
+			.build();
+		axios.defaults.baseURL = (await startTestApp(app)).baseUrl;
+
+		await axios.get("/reminders", { headers: { Authorization: "Bearer any-token" } });
+		await lineWritten(capture, "reminder sent");
+
+		const line = capture.entries.find((entry) => entry.msg === "reminder sent");
+		expect(line?.fields).not.toHaveProperty("requestId");
+		expect(line?.fields).not.toHaveProperty("principalId");
+	});
+
+	it("an event handler the request doesn't wait for logs without the request's id", async () => {
+		await using api = await bootModule({
+			provider: FastifyProvider,
+			controllers: [CheckoutController],
+		});
+
+		await fetch(`${api.baseUrl}/checkout`, { headers: { [REQUEST_ID_HEADER]: "checkout-1" } });
+		await lineWritten(capture, "receipt emailed");
+
+		const request = capture.entries.find((entry) => entry.msg === "checked out");
+		const handler = capture.entries.find((entry) => entry.msg === "receipt emailed");
+		expect(request?.fields).toMatchObject({ requestId: "checkout-1" });
+		expect(handler?.fields).not.toHaveProperty("requestId");
 	});
 });
