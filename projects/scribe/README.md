@@ -64,7 +64,7 @@ Options, and how to choose them per environment: [Pino](#pino-decoherescribe-pin
 | `scribe.use(adapter, { logLevel?, customLevels?, tap? }?)` | Write through `adapter` from now on; returns `(name?) => Logger` |
 | `scribe.configure({ adapter, options?, tap? })` | The same, with the settings in one object |
 | `scribe.flush(cb?)` / `scribe.stop()` | Drain / dispose the active adapter |
-| `scribe.addContextSource(source)` | Add fields from what the caller is doing now (a request, a job) to every line; returns a remover |
+| `scribe.enrich(key, enricher)` | Add fields from what the caller is doing now (a request, a job) to every line under `key`; re-registering replaces it, returns a remover |
 | `LoggerAdapter` / `LogAdapter` | Contract and base class for writers |
 | `LogEntryAdapter` | Base class for structured writers: implement `write(entry)` |
 | `Logger<CustomLevels, CustomOnly>` | Typed log methods, `isLevelEnabled`, `child(fields)` |
@@ -141,17 +141,19 @@ log.info("received"); // { name: "Api", requestId, msg: "received" }
 log.child({ job: "sync" }).warn("slow"); // { name: "Api", requestId, job: "sync", msg: "slow" }
 ```
 
-### Context sources
+### Enrichers
 
-A host can add fields to every line without each call site binding them. `scribe.addContextSource(source)` takes a function that returns the fields for the work going on now, or `undefined` when there is none. Scribe calls it on every log call from a `scribe.logger(...)` handle and binds what it returns, as `child` would, for every adapter and the tap:
+A host can add fields to every line without each call site binding them. `scribe.enrich(key, enricher)` registers a function under `key` (a string or symbol) that returns the fields for the work going on now, or `undefined` when there is none. Scribe calls it on every log call from a `scribe.logger(...)` handle and binds what it returns, as `child` would, for every adapter and the tap:
 
 ```ts
-const remove = scribe.addContextSource(() => currentJob == null ? undefined : { job: currentJob.id });
+const remove = scribe.enrich("app.job", () =>
+	currentJob == null ? undefined : { job: currentJob.id },
+);
 ```
 
-`@decohere/http` adds one that returns the request's `requestId` and `principalId` ([request context](../http/README.md#request-context-in-log-lines)). Sources outlive `configure`, adding the same function twice adds it once, and the returned function removes it. Fields a child binds win over a source's. Scribe itself keeps no context: the source decides what "now" means (Node's `AsyncLocalStorage`, a Worker's request), so the facade stays runtime-free.
+`@decohere/http` registers one under `"http.request"` that returns the request's `requestId` and `principalId` ([request context](../http/README.md#request-context-in-log-lines)). Enrichers outlive `configure`, registering under the same `key` replaces the previous enricher instead of stacking duplicates, and the returned function removes that registration (without disturbing a newer one under the same key). Fields a child binds win over an enricher's. Scribe itself keeps no context: the enricher decides what "now" means (Node's `AsyncLocalStorage`, a Worker's request), so the facade stays runtime-free.
 
-A log call can pass a field a source also adds, such as its own `requestId`: the call's value wins, and the line has the field once.
+A log call can pass a field an enricher also adds, such as its own `requestId`: the call's value wins, and the line has the field once.
 
 ### Errors
 
