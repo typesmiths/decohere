@@ -97,8 +97,8 @@ export function http<Thttp extends Constructable<HttpProvider>>(
 		}
 
 		builder.withServices((containerBuilder: ContainerBuilder) => {
-			// The same function every time, so several apps in one process add it once.
-			scribe.addContextSource(requestContext.getLogFields);
+			// Keyed so several apps in one process replace the same registration instead of stacking.
+			scribe.enrich("http.request", requestContext.getLogFields);
 			scribe.logger("http").trace("Configuring Http Provider");
 
 			containerBuilder.registerSingleton(HttpOptionsToken, httpOptions);

@@ -12,7 +12,7 @@ export type RequestContext = {
  * Keeps the request being served with the code that serves it, across everything that code awaits.
  *
  * Its functions are bound to it, so each can be passed on or taken off on its own
- * (`scribe.addContextSource(requestContext.getLogFields)`, `const { getCurrent } = requestContext`),
+ * (`scribe.enrich("http.request", requestContext.getLogFields)`, `const { getCurrent } = requestContext`),
  * and each is the same function every time it's read.
  */
 export class RequestContextService {
@@ -67,7 +67,7 @@ export class RequestContextService {
 		};
 	};
 
-	/** The context as log fields, for `scribe.addContextSource`. */
+	/** The context as log fields, for `scribe.enrich`. */
 	public readonly getLogFields = (): Record<string, unknown> | undefined => {
 		const context = this.storage.getStore();
 		if (context == null) {

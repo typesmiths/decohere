@@ -28,11 +28,11 @@ describe("PinoAdapter", () => {
 		expect(output).toContain("something went wrong");
 	});
 
-	it("writes a field once when a log call passes one a context source also adds", () => {
+	it("writes a field once when a log call passes one an enricher also adds", () => {
 		const { stream, lines } = makeStream();
 		const adapter = new PinoAdapter({ level: "info" }, stream);
 		const logger = scribe.configure({ adapter, options: { logLevel: "info" } })("test");
-		const remove = scribe.addContextSource(() => ({
+		const remove = scribe.enrich("test.request", () => ({
 			requestId: "from-request",
 			tenant: "t-1",
 		}));

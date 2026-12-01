@@ -28,7 +28,7 @@ export type LogTap = (entry: LogEntry) => void;
  * Fields for whatever the caller is doing now, such as the request it serves.
  * Called on every log call; return `undefined` outside that work.
  */
-export type LogContextSource = () => Record<string, unknown> | undefined;
+export type LogEnricher = () => Record<string, unknown> | undefined;
 
 export class scribe implements AsyncDisposable {
 	private loggerProvider: LoggerAdapter;
@@ -37,8 +37,8 @@ export class scribe implements AsyncDisposable {
 	private defaultAdapterWarned = false;
 	private tap: LogTap | undefined;
 	private static instance: scribe = new scribe();
-	// Outlive configure(): a host adds its source once, adapters come and go.
-	private static readonly contextSources = new Set<LogContextSource>();
+	// Outlive configure(): a host registers its enricher once, adapters come and go.
+	private static readonly enrichers = new Map<string | symbol, LogEnricher>();
 
 	public static logger<T extends string = never, CustomOnly extends true | false = false>(
 		name?: string,
@@ -82,39 +82,43 @@ export class scribe implements AsyncDisposable {
 
 	/**
 	 * Add fields to every line a `scribe.logger(...)` handle writes while
-	 * `source` returns them: `@decohere/http` adds the request id this way.
-	 * Adding the same source twice adds it once. Returns a function that
-	 * removes it. Fields a child binds win over the source's.
+	 * `enricher` returns them: `@decohere/http` adds the request id under
+	 * `"http.request"`. Registering under the same `key` again replaces the
+	 * previous enricher. Returns a function that removes this registration
+	 * (without disturbing a newer one under the same `key`). Fields a child
+	 * binds win over an enricher's.
 	 */
-	public static addContextSource(source: LogContextSource): () => void {
-		scribe.contextSources.add(source);
+	public static enrich(key: string | symbol, enricher: LogEnricher): () => void {
+		scribe.enrichers.set(key, enricher);
 		return () => {
-			scribe.contextSources.delete(source);
+			if (scribe.enrichers.get(key) === enricher) {
+				scribe.enrichers.delete(key);
+			}
 		};
 	}
 
-	private static collectContext(): Record<string, unknown> | undefined {
-		let context: Record<string, unknown> | undefined;
-		for (const source of scribe.contextSources) {
-			const fields = source();
+	private static collectEnrichments(): Record<string, unknown> | undefined {
+		let enriched: Record<string, unknown> | undefined;
+		for (const enricher of scribe.enrichers.values()) {
+			const fields = enricher();
 			if (fields != null) {
-				context = { ...context, ...fields };
+				enriched = { ...enriched, ...fields };
 			}
 		}
-		return context;
+		return enriched;
 	}
 
 	/**
-	 * The context's fields that the log call doesn't pass itself: the call's own value wins, and a
+	 * The enriched fields that the log call doesn't pass itself: the call's own value wins, and a
 	 * writer such as Pino would otherwise write the key twice.
 	 */
 	private static omitPassedFields(
-		context: Record<string, unknown>,
+		enriched: Record<string, unknown>,
 		args: unknown[],
 	): Record<string, unknown> {
 		const passed = new Set(logEntry.getPassedFieldNames(args));
-		const kept = Object.entries(context).filter(([key]) => !passed.has(key));
-		return kept.length === Object.keys(context).length ? context : Object.fromEntries(kept);
+		const kept = Object.entries(enriched).filter(([key]) => !passed.has(key));
+		return kept.length === Object.keys(enriched).length ? enriched : Object.fromEntries(kept);
 	}
 
 	public static flush(cb?: () => void): void {
@@ -151,8 +155,8 @@ export class scribe implements AsyncDisposable {
 					return (fields: Record<string, unknown>) =>
 						scribe.createLiveLogger<T, CustomOnly>(name, { ...bindings, ...fields });
 				}
-				const context = scribe.collectContext();
-				const fields = context == null ? bindings : { ...context, ...bindings };
+				const enriched = scribe.collectEnrichments();
+				const fields = enriched == null ? bindings : { ...enriched, ...bindings };
 				const underlying = resolve(fields);
 				const value = Reflect.get(underlying, prop, underlying);
 				if (typeof value !== "function") {
@@ -164,13 +168,13 @@ export class scribe implements AsyncDisposable {
 					typeof prop !== "string" ||
 					!Object.hasOwn(underlying.logLevels, prop) ||
 					!underlying.isLevelEnabled(prop) ||
-					(instance.tap == null && context == null)
+					(instance.tap == null && enriched == null)
 				) {
 					return method;
 				}
 				return (...args: unknown[]) => {
-					const kept = context == null ? context : scribe.omitPassedFields(context, args);
-					if (kept === context) {
+					const kept = enriched == null ? enriched : scribe.omitPassedFields(enriched, args);
+					if (kept === enriched) {
 						method(...args);
 						instance.notifyTap(prop, name ?? "default", args, fields);
 						return;
