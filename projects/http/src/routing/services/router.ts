@@ -91,7 +91,7 @@ export class Router {
 		// Runs inside the middleware chain so rejections (401/403/400) reach middleware such as
 		// the access log. Auth comes first so anonymous callers learn nothing about the body.
 		const handle = async () => {
-			const principal = await this.authorize(routeConfig, httpRequest);
+			const principal = await this.authorize(routeConfig, httpRequest, scope);
 			context.principalId = principal?.sub;
 
 			if (this.httpOptions?.openapi?.validateRequests !== false && this.httpOptions?.openapi) {
@@ -153,6 +153,7 @@ export class Router {
 	private async authorize(
 		routeConfig: ReturnType<RouteRegistry["getRoute"]>,
 		httpRequest: HttpRequest,
+		scope: LifetimeScope,
 	): Promise<import("../../auth/auth.types.js").Principal | undefined> {
 		// Optional DI may resolve as null when auth is not registered.
 		if (this.authService == null) {
@@ -169,14 +170,15 @@ export class Router {
 		const authOptions = getAuthorizeOptions(controller.prototype, handlerFn);
 		if (authOptions === undefined) {
 			// Auth is enabled but the route has no @Authorize — require a valid
-			// token (fail closed) without checking a specific ability.
-			return this.authService.authenticateRequest(httpRequest);
+			// credential (fail closed) without checking a specific ability.
+			return this.authService.authenticateRequest(httpRequest, scope);
 		}
 
 		return this.authService.authorizeRequest(
 			httpRequest,
 			authOptions.action,
 			authOptions.subject,
+			scope,
 		);
 	}
 }

@@ -305,6 +305,53 @@ it("streams the first three prices", async () => {
 
 `readEvents` stops and closes the connection after `count` events (default 1). `count: Infinity` reads until the server ends the stream, which is how you test that stopping the app closes it. A non-200 answer returns at once with `status` set and no events, so `401` and `403` are easy to assert. `comments` holds the `:` lines, so heartbeats are visible too. `await using` (or `api.stop()`) stops the app.
 
+## Session cookies
+
+An app that runs its own sign-in (emailed codes, passkeys) can authenticate requests with an `HttpOnly` session cookie checked against a stored session, standalone or alongside Bearer JWTs:
+
+```ts
+import {
+	auth,
+	defineAbilitiesFor,
+	SessionCookie,
+	type SessionStore,
+	SessionStoreToken,
+} from "@decohere/http";
+
+@injectable()
+export class DbSessionStore implements SessionStore {
+	public constructor(@injectUnitOfWork() private readonly uow: IUnitOfWork) {}
+
+	public async find(tokenHash: string, now: Date) {
+		const session = await this.uow.findOne(Session, { where: { tokenHash } });
+		if (session == null || session.isExpired(now)) {
+			return null;
+		}
+		// Optional rolling renewal: return `renewedToken` + `maxAgeSeconds` and auth() writes
+		// Set-Cookie on the response, even if the route throws an error after authentication.
+		return { principal: session.toPrincipal() };
+	}
+}
+
+builder
+	.withServices((s) => s.registerRequestScoped(SessionStoreToken, DbSessionStore))
+	.use(
+		auth(defineAbilitiesFor, {
+			session: {
+				cookie: "session", // "__Host-session" on HTTPS, "session" on HTTP
+				store: SessionStoreToken,
+				origins: ["https://app.example.com"], // optional extra origins beside the app's own
+			},
+		}),
+	);
+```
+
+- **Same pipeline.** `@Authorize`, `@AllowAnonymous`, `@CurrentUser()`, CASL abilities and `principalId` in log lines work the same as with JWTs. A missing or ended session answers `401`.
+- **Request-scoped store.** `SessionStore` is resolved from the request's scope, so it can inject the request's unit of work and repositories. `auth()` hashes the cookie token with SHA-256 (`SessionCookie.hashToken`) before calling `store.find(tokenHash, now)`.
+- **Cookie flags.** Cookies are formatted with `Path=/; HttpOnly; SameSite=Lax`, plus `Secure` and the `__Host-` prefix when served over HTTPS (or behind `x-forwarded-proto: https`). Use `SessionCookie` in sign-in and sign-out handlers to hash tokens and format matching `Set-Cookie` headers (`formatSetCookie`, `formatClearCookie`).
+- **Cross-site write protection.** Every write (`POST`, `PUT`, `PATCH`, `DELETE`) authenticated by the session cookie must send an `Origin` header matching the app's own origin or one in `session.origins` (also configurable under `auth.session.origins`). Missing or foreign origins answer `403` before the route runs. `GET`/`HEAD`/`OPTIONS` and Bearer-token requests are unaffected.
+- **Beside JWTs.** When `AuthConfig` also sets a JWT strategy (`jwksUrl`, `publicKey`, `secret`, `discoveryUrl`), requests with `Authorization: Bearer …` verify as JWTs and requests without it check the session cookie.
+
 ## Hosted services
 
 Hosted services, start steps and how the app starts and stops are in [`@decohere/core`: hosting](../core/README.md#hosting). `health()` adds the `/ready` probe that reports them.

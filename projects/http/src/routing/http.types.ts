@@ -69,14 +69,16 @@ export class HttpRequest {
 	public requestId = "";
 	public url: string;
 	public method: string;
+	/** Request protocol (`"http"` or `"https"`), set by the HTTP provider. */
+	public protocol?: string;
 	public params: Record<string, string> = {};
 	public query: Record<string, string> = {};
 	public body: unknown;
 	public headers: Record<string, string> = {};
 	/** Aborts when the client disconnects or the app stops. Never aborts if the provider cannot tell. */
 	public signal: AbortSignal = new AbortController().signal;
-	/** Outbound headers set by middleware; applied by the HTTP provider. */
-	public responseHeaders: Record<string, string> = {};
+	/** Outbound headers set by middleware or auth; applied by the HTTP provider. */
+	public responseHeaders: Record<string, string | string[]> = {};
 }
 
 export type StartResponse = { addresses: string[] };
