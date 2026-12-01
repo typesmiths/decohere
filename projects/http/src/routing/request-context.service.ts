@@ -8,14 +8,19 @@ export type RequestContext = {
 	principalId?: string;
 };
 
-/** Keeps the request being served with the code that serves it, across everything that code awaits. */
+/**
+ * Keeps the request being served with the code that serves it, across everything that code awaits.
+ *
+ * Its functions are bound to it, so each can be passed on or taken off on its own
+ * (`scribe.addContextSource(requestContext.getLogFields)`, `const { getCurrent } = requestContext`),
+ * and each is the same function every time it's read.
+ */
 export class RequestContextService {
 	private readonly storage = new AsyncLocalStorage<RequestContext>();
 
 	/** Run `work`, and everything it awaits, inside `context`. */
-	public run<T>(context: RequestContext, work: () => T): T {
-		return this.storage.run(context, work);
-	}
+	public readonly run = <T>(context: RequestContext, work: () => T): T =>
+		this.storage.run(context, work);
 
 	/**
 	 * Run `work` outside the request, for work the request starts but doesn't wait for: a timer, an
@@ -26,21 +31,20 @@ export class RequestContextService {
 	 * @example
 	 * requestContext.detach(() => setTimeout(() => reminders.send(order), 60_000));
 	 */
-	public detach<T>(work: () => T): T {
-		return this.storage.exit(work);
-	}
+	public readonly detach = <T>(work: () => T): T => this.storage.exit(work);
 
 	/** The request being served by the code that calls this, or `undefined` outside one. */
-	public getCurrent(): RequestContext | undefined {
-		return this.storage.getStore();
-	}
+	public readonly getCurrent = (): RequestContext | undefined => this.storage.getStore();
 
 	/**
 	 * Run each step of `stream` inside `context`. A stream's producer runs when its reader asks
 	 * for the next item, after the handler has returned, so it would otherwise run outside the
 	 * request.
 	 */
-	public bindStream<T>(context: RequestContext, stream: AsyncIterable<T>): AsyncIterable<T> {
+	public readonly bindStream = <T>(
+		context: RequestContext,
+		stream: AsyncIterable<T>,
+	): AsyncIterable<T> => {
 		const storage = this.storage;
 		return {
 			[Symbol.asyncIterator]() {
@@ -61,10 +65,10 @@ export class RequestContextService {
 				};
 			},
 		};
-	}
+	};
 
 	/** The context as log fields, for `scribe.addContextSource`. */
-	public getLogFields(): Record<string, unknown> | undefined {
+	public readonly getLogFields = (): Record<string, unknown> | undefined => {
 		const context = this.storage.getStore();
 		if (context == null) {
 			return undefined;
@@ -72,7 +76,7 @@ export class RequestContextService {
 		return context.principalId == null
 			? { requestId: context.requestId }
 			: { requestId: context.requestId, principalId: context.principalId };
-	}
+	};
 }
 
 /** The one store every request's context lives in, shared by the router and scribe. */
