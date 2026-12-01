@@ -18,6 +18,10 @@ export function isNamedList(value: unknown): value is Tree[] {
 	);
 }
 
+function isEmptyList(value: unknown): value is [] {
+	return Array.isArray(value) && value.length === 0;
+}
+
 /** Entries with the same name merge in place; new names are added at the end. */
 function mergeNamedLists(base: Tree[], override: Tree[]): Tree[] {
 	const merged = [...base];
@@ -34,8 +38,8 @@ function mergeNamedLists(base: Tree[], override: Tree[]): Tree[] {
 
 /**
  * Objects merge key by key, and so do lists of named entries (matched by `name`), so a later layer
- * only states what it changes. Any other list, and a scalar, in the later layer replaces the
- * earlier value.
+ * only states what it changes. An empty list adds no entries to a named list, so it keeps it; null
+ * clears it. Any other list, and a scalar, in the later layer replaces the earlier value.
  */
 export function mergeTrees(base: Tree, override: Tree): Tree {
 	const merged: Tree = { ...base };
@@ -43,7 +47,7 @@ export function mergeTrees(base: Tree, override: Tree): Tree {
 		const existing = merged[key];
 		if (isTree(existing) && isTree(value)) {
 			merged[key] = mergeTrees(existing, value);
-		} else if (isNamedList(existing) && isNamedList(value)) {
+		} else if (isNamedList(existing) && (isNamedList(value) || isEmptyList(value))) {
 			merged[key] = mergeNamedLists(existing, value);
 		} else {
 			merged[key] = value;

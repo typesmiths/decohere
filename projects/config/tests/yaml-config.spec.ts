@@ -190,6 +190,30 @@ describe("YAML config: merge the files first, then resolve ${VAR}", () => {
 		});
 	});
 
+	it("keeps the named entries when a later file sets their list to []", () => {
+		const config = resolveYamlConfig([
+			file(
+				"config.tenant.yaml",
+				"database:\n  dataSources:\n    - name: tenant\n      host: h\n",
+			),
+			file("config.dev.yaml", "database:\n  dataSources: []\n"),
+		]);
+
+		expect(config).toEqual({ database: { dataSources: [{ name: "tenant", host: "h" }] } });
+	});
+
+	it("clears a named list a later file sets to null", () => {
+		const config = resolveYamlConfig([
+			file(
+				"config.tenant.yaml",
+				"database:\n  dataSources:\n    - name: tenant\n      host: h\n",
+			),
+			file("config.dev.yaml", "database:\n  dataSources: null\n"),
+		]);
+
+		expect(config).toEqual({ database: { dataSources: null } });
+	});
+
 	it("replaces a list when its entries are not all named", () => {
 		const config = resolveYamlConfig([
 			file("config.yaml", "items:\n  - name: a\n    x: 1\n  - b\n"),

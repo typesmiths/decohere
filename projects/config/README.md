@@ -55,7 +55,7 @@ Names are built from the app and `NODE_ENV`, never parsed, so `config.dev.yaml` 
 The environment file only states what it changes:
 
 - **Objects** merge key by key.
-- **Lists of named entries** merge by `name`. Every entry is a mapping with a string `name`, as in `database.dataSources`. An entry with a name the base already has merges into that entry, and a new name is added at the end. The base keeps its order. A file that repeats a name in such a list is rejected, because the merge couldn't tell the entries apart.
+- **Lists of named entries** merge by `name`. Every entry is a mapping with a string `name`, as in `database.dataSources`. An entry with a name the base already has merges into that entry, and a new name is added at the end. The base keeps its order. An empty list (`[]`) adds no entries, so the earlier ones stay; to clear the list, set it to null. A file that repeats a name in such a list is rejected, because the merge couldn't tell the entries apart.
 - **Any other list**, and a scalar, replaces the earlier value. An empty list (`[]`) clears it.
 
 ```yaml
