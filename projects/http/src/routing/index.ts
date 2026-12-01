@@ -7,7 +7,7 @@ export * from "./middleware/http-access-log.middleware.js";
 export * from "./middleware/middleware.js";
 export * from "./middleware/request-id.js";
 export * from "./pipes/index.js";
-export * from "./request-context.js";
+export * from "./request-context.service.js";
 export { normalizePrefix } from "./path.util.js";
 export type { RouteRegistry } from "./services/route-registry.js";
 export type { Router } from "./services/router.js";
