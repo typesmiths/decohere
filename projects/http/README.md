@@ -98,7 +98,7 @@ public async place(@Request("body") order: PlaceOrder) {
 
 `detach` returns what its function returns, and outside a request it just runs it. Work the request awaits stays inside it, so don't detach that: its lines belong to the request.
 
-`http(...)` does this with Node's `AsyncLocalStorage`, and hands the fields to scribe through `scribe.addContextSource` ([scribe: context sources](../scribe/README.md#context-sources)).
+`http(...)` does this with Node's `AsyncLocalStorage`, and hands the fields to scribe through `scribe.enrich` under the `"http.request"` key ([scribe: enrichers](../scribe/README.md#enrichers)).
 
 ## Serving a built UI
 
