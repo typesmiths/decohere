@@ -209,6 +209,45 @@ function endDestination(stream: EndableStream): Promise<void> {
 	});
 }
 
+/** Keys Pino writes on every log line; caller fields with these names move under `fields`. */
+const PINO_RESERVED_KEYS = new Set(["level", "time", "msg", "pid", "hostname", "name"]);
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return value != null && typeof value === "object" && !Array.isArray(value);
+}
+
+function sanitizeFields(fields: Record<string, unknown>): Record<string, unknown> {
+	let hasReserved = false;
+	for (const key of Object.keys(fields)) {
+		if (PINO_RESERVED_KEYS.has(key)) {
+			hasReserved = true;
+			break;
+		}
+	}
+	if (!hasReserved) {
+		return fields;
+	}
+
+	const safe: Record<string, unknown> = {};
+	const existingFields = fields.fields;
+	const collided: Record<string, unknown> = isPlainRecord(existingFields)
+		? { ...existingFields }
+		: {};
+	if (existingFields !== undefined && !isPlainRecord(existingFields)) {
+		collided.fields = existingFields;
+	}
+
+	for (const [key, value] of Object.entries(fields)) {
+		if (PINO_RESERVED_KEYS.has(key)) {
+			collided[key] = value;
+		} else if (key !== "fields") {
+			safe[key] = value;
+		}
+	}
+	safe.fields = collided;
+	return safe;
+}
+
 function logMethod(this: pino.Logger, args: Parameters<LogFn>, method: LogFn) {
 	let message = args.at(0);
 	const data = args.at(1);
@@ -219,8 +258,9 @@ function logMethod(this: pino.Logger, args: Parameters<LogFn>, method: LogFn) {
 	}
 
 	// Fields first, `log.info({ orderId }, "text")`: Pino's own order.
-	if (message != null && typeof message === "object" && !Array.isArray(message)) {
-		const fields = data instanceof Error ? { ...message, error: data } : message;
+	if (isPlainRecord(message)) {
+		const raw = data instanceof Error ? { ...message, error: data } : message;
+		const fields = sanitizeFields(raw);
 		if (typeof data === "string") {
 			method.call(this, fields, data);
 		} else {
@@ -234,6 +274,8 @@ function logMethod(this: pino.Logger, args: Parameters<LogFn>, method: LogFn) {
 			msg: message,
 			error: data,
 		};
+	} else if (isPlainRecord(data)) {
+		message = { msg: message, ...sanitizeFields(data) };
 	} else if (typeof data === "object") {
 		message = { msg: message, ...data };
 	} else {
@@ -262,7 +304,7 @@ function pinoMix<T extends string = never, CustomOnly extends true | false = fal
 				return logger.levels.values;
 			},
 			child: (fields: Record<string, unknown>) =>
-				pinoMix<T, CustomOnly>(spawn.call(logger, fields), spawn),
+				pinoMix<T, CustomOnly>(spawn.call(logger, sanitizeFields(fields)), spawn),
 		},
 	) as Logger<T, CustomOnly>;
 }
