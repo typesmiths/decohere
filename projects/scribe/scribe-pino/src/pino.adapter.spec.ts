@@ -55,6 +55,55 @@ describe("PinoAdapter", () => {
 		expect(JSON.parse(none ?? "")).toMatchObject({ requestId: "from-request", tenant: "t-1" });
 	});
 
+	it("moves pino reserved keys under fields instead of replacing pino's own keys", () => {
+		const { stream, lines } = makeStream();
+		const adapter = new PinoAdapter({ level: "info" }, stream);
+		const logger = scribe.configure({ adapter, options: { logLevel: "info" } })("test");
+
+		logger.error("rate cap", { level: 0.7, cap: 100 });
+		logger.error(
+			{
+				level: 1,
+				name: "spoof",
+				time: 0,
+				pid: 0,
+				hostname: "fake",
+				msg: "inner",
+				orderId: "o-1",
+			},
+			"outer",
+		);
+		logger.child({ level: 2, service: "billing" }).error("from child");
+
+		const [first, second, third] = lines().map((line) => JSON.parse(line));
+
+		expect(first.level).toBe(50);
+		expect(first.msg).toBe("rate cap");
+		expect(first.cap).toBe(100);
+		expect(first.fields).toEqual({ level: 0.7 });
+
+		expect(second.level).toBe(50);
+		expect(second.name).toBe("test");
+		expect(second.time).toBeGreaterThan(0);
+		expect(second.pid).toBeGreaterThan(0);
+		expect(second.hostname).not.toBe("fake");
+		expect(second.msg).toBe("outer");
+		expect(second.orderId).toBe("o-1");
+		expect(second.fields).toEqual({
+			level: 1,
+			name: "spoof",
+			time: 0,
+			pid: 0,
+			hostname: "fake",
+			msg: "inner",
+		});
+
+		expect(third.level).toBe(50);
+		expect(third.service).toBe("billing");
+		expect(third.msg).toBe("from child");
+		expect(third.fields).toEqual({ level: 2 });
+	});
+
 	it("flush finishes through flushSync on a worker transport, whose flush can wait forever", () => {
 		const hangingFlush = vi.fn();
 		const flushSync = vi.fn();
