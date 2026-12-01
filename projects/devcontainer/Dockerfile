@@ -17,7 +17,9 @@ RUN SNIPPET="export PROMPT_COMMAND='history -a' && export HISTFILE=/commandhisto
 
 ARG USERNAME=node
 
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git less openssh-client procps && rm -rf /var/lib/apt/lists/*
+# wget beside curl: Antigravity IDE downloads its server into the container with wget and has no
+# curl fallback, so without it the IDE can't connect ("Error need wget to download server binary").
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git less openssh-client procps wget && rm -rf /var/lib/apt/lists/*
 
 RUN npm install --global npm@latest && npm add --global pnpm@10
 

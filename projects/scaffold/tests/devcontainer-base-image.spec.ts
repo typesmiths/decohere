@@ -26,7 +26,7 @@ describe("published app Dev Container base image", () => {
 	it("installs what the slim base leaves out, before the steps that use it", () => {
 		const content = realFs.readFileSync(DOCKERFILE, "utf8");
 		const tools = content.indexOf(
-			"apt-get install -y --no-install-recommends ca-certificates curl git less openssh-client procps",
+			"apt-get install -y --no-install-recommends ca-certificates curl git less openssh-client procps wget",
 		);
 		expect(tools).toBeGreaterThan(-1);
 		expect(tools).toBeLessThan(content.indexOf("auth0-cli/"));
