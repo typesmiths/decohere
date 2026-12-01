@@ -340,6 +340,12 @@ jobs:
             exit 1
           fi
           docker run --rm --entrypoint auth0 generated-devcontainer --version
+          # gh new enough for merge queues, git signing in through it, and the Postgres 16 client.
+          docker run --rm --entrypoint gh generated-devcontainer --version
+          docker run --rm --entrypoint git generated-devcontainer config --system --get-all credential.https://github.com.helper | grep -qx '!/usr/bin/gh auth git-credential'
+          for tool in psql pg_dump pg_restore pg_isready; do
+            docker run --rm --entrypoint "$tool" generated-devcontainer --version | grep -q ' 16\.'
+          done
           # Antigravity IDE installs its server with wget, and can't connect without it.
           docker run --rm --entrypoint wget generated-devcontainer --version
           tools="$(docker run --rm --entrypoint printenv generated-devcontainer DECOHERE_TOOLS)"
