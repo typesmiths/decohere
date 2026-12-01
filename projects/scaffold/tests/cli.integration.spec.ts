@@ -1149,7 +1149,8 @@ describe("each API owns a database on the shared Postgres instance", () => {
 		expect(existsSync("/my-app/.devcontainer/postgres")).toBe(false);
 
 		const appDevDockerfile = readFileSync("/my-app/.devcontainer/Dockerfile", "utf8");
-		expect(appDevDockerfile).toContain("postgresql-client");
+		// The base image has the Postgres 16 client; the app's Dockerfile adds no second one.
+		expect(appDevDockerfile).not.toContain("postgresql-client");
 		expect(appDevDockerfile).toContain("USER root");
 		expect(appDevDockerfile).toMatch(/^FROM ghcr\.io\/typesmiths\/decohere\/devcontainer:/m);
 		const devcontainerJson = readFileSync("/my-app/.devcontainer/devcontainer.json", "utf8");
@@ -1285,7 +1286,7 @@ describe("each API owns a database on the shared Postgres instance", () => {
 		expect(devcontainer.customizations.vscode.extensions).toContain("oxc.oxc-vscode");
 		expect(devcontainer.initializeCommand).toBeDefined();
 
-		expect(readFileSync("/my-app/.devcontainer/Dockerfile", "utf8")).toContain(
+		expect(readFileSync("/my-app/.devcontainer/Dockerfile", "utf8")).not.toContain(
 			"postgresql-client",
 		);
 		expect(readJson("/my-app/package.json").scripts?.["db:up"]).toBeDefined();
