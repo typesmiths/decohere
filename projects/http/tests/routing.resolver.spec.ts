@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { ServiceContainerBuilder } from "@decohere/crucible";
+import { Builder } from "@decohere/core/hosting";
+import { FastifyProvider } from "@decohere/http-fastify";
+import axios from "axios";
+import { http } from "../src/http/http.plugin.js";
 import { HttpRequest, TransformError, ValidationError } from "../src/routing/http.types.js";
+import { Controller, Field, Post, Request } from "../src/routing/index.js";
 import { BooleanPipe, DatePipe, JsonPipe, NumberPipe } from "../src/routing/pipes/pipes.js";
 import { RouteArgumentResolve } from "../src/routing/services/route-argument-resolver.js";
+import { startTestApp } from "../src/testing/index.js";
 
 describe("BooleanPipe", () => {
 	const pipe = new BooleanPipe();
@@ -50,6 +57,13 @@ describe("JsonPipe", () => {
 	it("throws TransformError for invalid JSON", () => {
 		expect(() => pipe.transform("not json")).toThrow(TransformError);
 	});
+
+	it("passes already-parsed objects and arrays through unchanged", () => {
+		const obj = { slots: 3 };
+		const arr = ["a", "b"];
+		expect(pipe.transform(obj)).toBe(obj);
+		expect(pipe.transform(arr)).toBe(arr);
+	});
 });
 
 describe("RouteArgumentResolve", () => {
@@ -88,5 +102,40 @@ describe("RouteArgumentResolve", () => {
 		]);
 		expect((args[0] as { birthday: Date }).birthday).toBeInstanceOf(Date);
 		expect((args[0] as { birthday: Date }).birthday.toISOString()).toBe(iso);
+	});
+
+	it("keeps object and array body fields unchanged when @Field emits Object/Array design:type", async () => {
+		@Request("body")
+		class RunRequest {
+			@Field()
+			public params!: Record<string, number>;
+
+			@Field()
+			public tags!: string[];
+		}
+
+		@Controller({ prefix: "/runs" })
+		class RunController {
+			@Post()
+			public create(body: RunRequest) {
+				return { params: body.params, tags: body.tags };
+			}
+		}
+
+		await using app = await Builder.create(new ServiceContainerBuilder())
+			.use(http(FastifyProvider, { accessLog: false, controllers: [RunController] }))
+			.build();
+		const { baseUrl } = await startTestApp(app);
+
+		const response = await axios.post(`${baseUrl}/runs`, {
+			params: { slots: 3 },
+			tags: ["fast", "live"],
+		});
+
+		expect(response.status).toBe(200);
+		expect(response.data).toEqual({
+			params: { slots: 3 },
+			tags: ["fast", "live"],
+		});
 	});
 });
