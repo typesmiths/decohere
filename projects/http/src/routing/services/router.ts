@@ -17,7 +17,7 @@ import type { HttpRequest } from "../http.types.js";
 import { RoutingError } from "../http.types.js";
 import { getAuthorizeOptions, isAllowAnonymous } from "../decorators/auth.decorator.js";
 import { composeMiddleware, type Middleware } from "../middleware/middleware.js";
-import { type RequestContext, requestContext } from "../request-context.js";
+import { type RequestContext, requestContext } from "../request-context.service.js";
 import { RouteArgumentResolve } from "./route-argument-resolver.js";
 import { RouteRegistry } from "./route-registry.js";
 

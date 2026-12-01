@@ -1,0 +1,66 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
+/** What the app knows about the request it is serving now. */
+export type RequestContext = {
+	/** The request's `x-request-id`: the client's, or one generated for it. */
+	readonly requestId: string;
+	/** The authenticated principal's `sub`, once auth has checked the request. */
+	principalId?: string;
+};
+
+/** Keeps the request being served with the code that serves it, across everything that code awaits. */
+export class RequestContextService {
+	private readonly storage = new AsyncLocalStorage<RequestContext>();
+
+	/** Run `work`, and everything it awaits, inside `context`. */
+	public run<T>(context: RequestContext, work: () => T): T {
+		return this.storage.run(context, work);
+	}
+
+	/** The request being served by the code that calls this, or `undefined` outside one. */
+	public getCurrent(): RequestContext | undefined {
+		return this.storage.getStore();
+	}
+
+	/**
+	 * Run each step of `stream` inside `context`. A stream's producer runs when its reader asks
+	 * for the next item, after the handler has returned, so it would otherwise run outside the
+	 * request.
+	 */
+	public bindStream<T>(context: RequestContext, stream: AsyncIterable<T>): AsyncIterable<T> {
+		const storage = this.storage;
+		return {
+			[Symbol.asyncIterator]() {
+				const iterator = stream[Symbol.asyncIterator]();
+				return {
+					next: (...args: [] | [unknown]) =>
+						storage.run(context, () => iterator.next(...args)),
+					return: (value?: unknown) =>
+						storage.run(context, () =>
+							iterator.return == null
+								? Promise.resolve({ done: true as const, value: value as T })
+								: iterator.return(value),
+						),
+					throw: (error?: unknown) =>
+						storage.run(context, () =>
+							iterator.throw == null ? Promise.reject(error) : iterator.throw(error),
+						),
+				};
+			},
+		};
+	}
+
+	/** The context as log fields, for `scribe.addContextSource`. */
+	public getLogFields(): Record<string, unknown> | undefined {
+		const context = this.storage.getStore();
+		if (context == null) {
+			return undefined;
+		}
+		return context.principalId == null
+			? { requestId: context.requestId }
+			: { requestId: context.requestId, principalId: context.principalId };
+	}
+}
+
+/** The one store every request's context lives in, shared by the router and scribe. */
+export const requestContext = new RequestContextService();

@@ -98,10 +98,10 @@
   },
   "http": {
     "looseFunctions": 34,
-    "namespaceObjects": 4,
+    "namespaceObjects": 3,
     "severalClasses": 3,
     "bannedNames": 6,
-    "noRole": 35,
+    "noRole": 34,
     "envReads": 2,
     "specsAway": 38
   },
