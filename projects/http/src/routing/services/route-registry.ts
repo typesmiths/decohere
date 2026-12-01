@@ -155,7 +155,8 @@ export class RouteRegistry {
 			};
 		}
 
-		const pipes = argMeta != null ? this.getDefaultPipes(argumentType) : [];
+		const pipes =
+			argMeta != null ? this.getDefaultPipes(argumentType, argMeta.argumentLocation) : [];
 		const fieldMap = this.getFields(argumentType, argumentIndex, argMeta);
 		const routeArg: RouteArg = {
 			...argMeta,
@@ -196,7 +197,7 @@ export class RouteRegistry {
 
 	private enrichField(field: Field, fieldMeta: FieldMeta, argMeta: ArgumentMeta): FieldMeta {
 		const fieldLocation = fieldMeta?.fieldLocation ?? argMeta.argumentLocation;
-		const pipes = this.getDefaultPipes(fieldMeta?.fieldType);
+		const pipes = this.getDefaultPipes(fieldMeta?.fieldType, fieldLocation);
 		return {
 			fieldKey: field.key,
 			mappingKey: field.key,
@@ -206,13 +207,17 @@ export class RouteRegistry {
 		};
 	}
 
-	private getDefaultPipes(argumentType: Type) {
+	private getDefaultPipes(argumentType: Type, location?: RequestPart) {
 		if (argumentType == null) {
 			return [];
 		}
 
 		let pipe: Constructable<Pipe>;
 		if (!isPrimitiveOrDateType(argumentType)) {
+			// Body fields are already parsed from JSON; only string-backed parts (query, headers, params) need JsonPipe.
+			if (location === "body") {
+				return [];
+			}
 			pipe = JsonPipe;
 			return [pipe];
 		}

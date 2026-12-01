@@ -84,7 +84,13 @@ export class DatePipe extends Pipe<Date> {
 }
 
 export class JsonPipe extends Pipe<object> {
-	public transform(value: string, context?: PipeContext): object {
+	public transform(value: unknown, context?: PipeContext): object {
+		if (typeof value === "object" && value !== null) {
+			return value;
+		}
+		if (typeof value !== "string") {
+			throw new TransformError("Error parsing json: expected string or object");
+		}
 		try {
 			const obj = JSON.parse(value, (fieldKey, fieldValue) => {
 				const val = this.reviver(context?.fieldTypes, fieldKey, fieldValue);
