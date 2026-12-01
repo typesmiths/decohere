@@ -1,0 +1,5 @@
+{
+  "name": "ledger-billing-api",
+  "type": "module",
+  "main": "src/main.ts"
+}

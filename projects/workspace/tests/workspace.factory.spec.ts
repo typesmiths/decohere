@@ -198,3 +198,37 @@ it("adds a project's own copyFiles to the workspace's, so it still ships its pac
 	expect(one?.copyFiles).toEqual(["package.json", "README.md", "templates/**"]);
 	expect(two?.copyFiles).toEqual(["package.json", "README.md"]);
 });
+
+it("derives projectRoots from includeProjects globs", async () => {
+	vol.fromJSON({
+		[`${root}/package.json`]: JSON.stringify({ name: "ROOT" }),
+		[`${root}/src/ledger/funding/api/package.json`]: JSON.stringify({ name: "funding-api" }),
+		[`${root}/apps/shop/api/package.json`]: JSON.stringify({ name: "shop-api" }),
+		[`${root}/packages/shop/domain/package.json`]: JSON.stringify({ name: "shop-domain" }),
+	});
+
+	const defaultWorkspace = await WorkspaceFactory.create({ rootDir: root });
+	expect(defaultWorkspace.projectRoots).toEqual(["projects"]);
+
+	const customWorkspace = await WorkspaceFactory.create({
+		rootDir: root,
+		includeProjects: ["./src/ledger/**/package.json"],
+	});
+	expect(customWorkspace.projectRoots).toEqual(["src/ledger"]);
+
+	const multiRootWorkspace = await WorkspaceFactory.create({
+		rootDir: root,
+		includeProjects: [
+			"apps/**/package.json",
+			"packages/**/package.json",
+			"apps/*/package.json",
+		],
+	});
+	expect(multiRootWorkspace.projectRoots).toEqual(["apps", "packages"]);
+
+	const rootGlobWorkspace = await WorkspaceFactory.create({
+		rootDir: root,
+		includeProjects: ["**/package.json"],
+	});
+	expect(rootGlobWorkspace.projectRoots).toEqual([""]);
+});

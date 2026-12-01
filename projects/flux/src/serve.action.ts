@@ -50,7 +50,7 @@ export class ServeAction implements Action<ServeOptions> {
 
 	private async runSlices(options: ServeOptions, slices: string[]): Promise<ActionResponse> {
 		const views = await this.toSliceViews(options.configuration);
-		const classified = classifySliceProjects(views, slices);
+		const classified = classifySliceProjects(views, slices, this.workspace.projectRoots);
 		const label = slices.join(" ");
 
 		for (const skipped of classified.skip) {

@@ -167,7 +167,7 @@ Flux clears its reference to the object *before* calling dispose, so a failed bo
 
 ## Directory slice (`flux serve <token>…`)
 
-A slice is a path token. Flux keeps workspace packages whose directory sits under that token, then [classifies](#classification-convention) each one. `flux serve shop` and `flux serve projects/shop` are the same token.
+A slice is a path token. Flux keeps workspace packages whose directory sits under that token, then [classifies](#classification-convention) each one. A token can be an explicit workspace-relative path (`projects/shop`, `src/ledger/shop`) or a bare module name (`shop`), which resolves under the workspace's `includeProjects` roots from `.decohere.js` (default `projects/`). `flux serve shop` and `flux serve projects/shop` are the same token in the default layout.
 
 Example workspace (every leaf directory here has its own `package.json`):
 

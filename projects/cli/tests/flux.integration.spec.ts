@@ -540,6 +540,53 @@ describe("flux serve — directory slice", () => {
 	}, 10_000);
 });
 
+describe("flux serve — directory slice with custom includeProjects", () => {
+	const customRoot = path.join(
+		path.dirname(fileURLToPath(import.meta.url)),
+		"__fixtures__/hmr-custom-slice",
+	);
+	const customFiles = [
+		"package.json",
+		".decohere.js",
+		"src/ledger/funding/api/package.json",
+		"src/ledger/funding/api/src/main.ts",
+		"src/ledger/funding/domain/package.json",
+		"src/ledger/funding/domain/src/index.ts",
+		"src/ledger/billing/api/package.json",
+		"src/ledger/billing/api/src/main.ts",
+	].map((rel) => path.join(customRoot, rel));
+
+	beforeEach(async () => {
+		vi.spyOn(process, "cwd").mockReturnValue(customRoot);
+		vol.fromJSON(
+			Object.fromEntries(
+				customFiles.map((file) => [file, realFs.readFileSync(file, "utf8") as string]),
+			),
+		);
+		await mockProcessAndCaptureServer();
+	});
+
+	it("boots Flux apps under a custom includeProjects root via explicit path", async () => {
+		const runPromise = appModule.run(["flux", "serve", "src/ledger/funding"]);
+		await Promise.race([serverReady, runPromise]);
+
+		expect(vol.existsSync("/custom-slice-api-booted")).toBe(true);
+		expect(vol.existsSync("/custom-slice-billing-booted")).toBe(false);
+
+		await stopServer(runPromise);
+	}, 20_000);
+
+	it("boots Flux apps under a custom includeProjects root via bare slice token", async () => {
+		const runPromise = appModule.run(["flux", "serve", "funding"]);
+		await Promise.race([serverReady, runPromise]);
+
+		expect(vol.existsSync("/custom-slice-api-booted")).toBe(true);
+		expect(vol.existsSync("/custom-slice-billing-booted")).toBe(false);
+
+		await stopServer(runPromise);
+	}, 20_000);
+});
+
 describe("flux run", () => {
 	const runEntryPath = path.join(fixtureDir, "projects/app/run-cli.ts");
 

@@ -1,0 +1,5 @@
+{
+  "name": "ledger-funding-domain",
+  "type": "module",
+  "main": "src/index.ts"
+}

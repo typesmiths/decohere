@@ -24,19 +24,32 @@ export type ClassifiedSlice = {
 /** Preferred package scripts for foreign toolchains (Nixpacks-style). */
 export const DEFER_SCRIPT_CANDIDATES = ["dev", "serve"] as const;
 
-/**
- * Normalize a CLI slice token to a `projects/…` prefix without a trailing slash.
- * `funding` and `projects/funding` both become `projects/funding`.
- */
-export function normalizeSlicePrefix(slice: string): string {
-	const trimmed = slice.replaceAll("\\", "/").replace(/\/+$/, "");
+function cleanSliceToken(slice: string): string {
+	const trimmed = slice
+		.replaceAll("\\", "/")
+		.replace(/^(?:\.\/)+/, "")
+		.replace(/\/+$/, "");
 	if (trimmed === "" || trimmed === ".") {
 		throw new Error("Slice directory must be a non-empty path");
 	}
-	if (trimmed === "projects" || trimmed.startsWith("projects/")) {
+	return trimmed;
+}
+
+/**
+ * Normalize a CLI slice token under `projectRoot` (default `"projects"`) without a trailing slash.
+ * `funding` and `projects/funding` both become `projects/funding`; with `projectRoot = "src/ledger"`,
+ * `funding` and `src/ledger/funding` both become `src/ledger/funding`.
+ */
+export function normalizeSlicePrefix(slice: string, projectRoot = "projects"): string {
+	const trimmed = cleanSliceToken(slice);
+	const root = projectRoot
+		.replaceAll("\\", "/")
+		.replace(/^(?:\.\/)+/, "")
+		.replace(/\/+$/, "");
+	if (root === "" || trimmed === root || trimmed.startsWith(`${root}/`)) {
 		return trimmed;
 	}
-	return `projects/${trimmed}`;
+	return `${root}/${trimmed}`;
 }
 
 /**
@@ -54,26 +67,39 @@ export function isUnderSlice(projectDirectory: string, slicePrefix: string): boo
 	if (dir === prefix || dir.startsWith(`${prefix}/`)) {
 		return true;
 	}
-	// Flat monorepo packages: projects/<module>.<role>
+	// Flat monorepo packages: <root>/<module>.<role>
 	return dir.startsWith(`${prefix}.`);
 }
 
 export function projectsInSlice(
 	projects: readonly SliceProjectView[],
 	slice: string,
+	projectRoots: readonly string[] = ["projects"],
 ): SliceProjectView[] {
-	const prefix = normalizeSlicePrefix(slice);
-	return projects.filter((p) => isUnderSlice(p.projectDirectory, prefix));
+	const trimmed = cleanSliceToken(slice);
+	const prefixes = new Set<string>([
+		trimmed,
+		...projectRoots.map((root) => normalizeSlicePrefix(trimmed, root)),
+	]);
+	return projects.filter((p) => {
+		for (const prefix of prefixes) {
+			if (isUnderSlice(p.projectDirectory, prefix)) {
+				return true;
+			}
+		}
+		return false;
+	});
 }
 
 /** Union of packages under any of the slice tokens (deduped by package name). */
 export function projectsInSlices(
 	projects: readonly SliceProjectView[],
 	slices: readonly string[],
+	projectRoots: readonly string[] = ["projects"],
 ): SliceProjectView[] {
 	const byName = new Map<string, SliceProjectView>();
 	for (const slice of slices) {
-		for (const project of projectsInSlice(projects, slice)) {
+		for (const project of projectsInSlice(projects, slice, projectRoots)) {
 			byName.set(project.name, project);
 		}
 	}
@@ -111,9 +137,10 @@ export function classifySliceProject(project: SliceProjectView): SliceKind {
 export function classifySliceProjects(
 	projects: readonly SliceProjectView[],
 	slices: string | readonly string[],
+	projectRoots: readonly string[] = ["projects"],
 ): ClassifiedSlice {
 	const tokens = typeof slices === "string" ? [slices] : [...slices];
-	const inSlice = projectsInSlices(projects, tokens);
+	const inSlice = projectsInSlices(projects, tokens, projectRoots);
 	const flux: SliceProjectView[] = [];
 	const defer: SliceProjectView[] = [];
 	const skip: SliceProjectView[] = [];
