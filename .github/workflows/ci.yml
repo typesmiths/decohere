@@ -340,6 +340,8 @@ jobs:
             exit 1
           fi
           docker run --rm --entrypoint auth0 generated-devcontainer --version
+          # Antigravity IDE installs its server with wget, and can't connect without it.
+          docker run --rm --entrypoint wget generated-devcontainer --version
           tools="$(docker run --rm --entrypoint printenv generated-devcontainer DECOHERE_TOOLS)"
           login_owner="$(docker run --rm --entrypoint stat generated-devcontainer -c %U /home/node/.config/auth0)"
           if [[ "$tools" != "1" || "$login_owner" != "node" ]]; then
