@@ -35,9 +35,21 @@ describe("normalizeSlicePrefix", () => {
 		expect(normalizeSlicePrefix("funding/")).toBe("projects/funding");
 	});
 
+	it("supports a custom project root and strips leading ./", () => {
+		expect(normalizeSlicePrefix("funding", "src/ledger")).toBe("src/ledger/funding");
+		expect(normalizeSlicePrefix("src/ledger/funding", "src/ledger")).toBe(
+			"src/ledger/funding",
+		);
+		expect(normalizeSlicePrefix("./src/ledger/funding/", "src/ledger")).toBe(
+			"src/ledger/funding",
+		);
+		expect(normalizeSlicePrefix("funding", "")).toBe("funding");
+	});
+
 	it("rejects empty input", () => {
 		expect(() => normalizeSlicePrefix("")).toThrow(/non-empty/);
 		expect(() => normalizeSlicePrefix(".")).toThrow(/non-empty/);
+		expect(() => normalizeSlicePrefix("./")).toThrow(/non-empty/);
 	});
 });
 
@@ -74,6 +86,55 @@ describe("projectsInSlice", () => {
 			"api",
 			"web",
 		]);
+	});
+
+	it("matches custom includeProjects roots by both explicit path and bare token", () => {
+		const ledgerProjects = [
+			view({ name: "funding-api", projectDirectory: "src/ledger/funding/api" }),
+			view({ name: "funding-web", projectDirectory: "src/ledger/funding/web" }),
+			view({ name: "shell-web", projectDirectory: "src/ledger/shell.web" }),
+			view({ name: "funding-fee", projectDirectory: "src/ledger/funding-fee.api" }),
+			view({ name: "billing-api", projectDirectory: "src/ledger/billing/api" }),
+		];
+
+		// Explicit workspace-relative paths work even without passing custom roots
+		expect(projectsInSlice(ledgerProjects, "src/ledger/funding").map((p) => p.name)).toEqual([
+			"funding-api",
+			"funding-web",
+		]);
+		expect(
+			projectsInSlice(ledgerProjects, "./src/ledger/funding/").map((p) => p.name),
+		).toEqual(["funding-api", "funding-web"]);
+		expect(projectsInSlice(ledgerProjects, "src/ledger").map((p) => p.name)).toEqual([
+			"funding-api",
+			"funding-web",
+			"shell-web",
+			"funding-fee",
+			"billing-api",
+		]);
+
+		// Bare module tokens resolve against the configured project roots
+		expect(
+			projectsInSlice(ledgerProjects, "funding", ["src/ledger"]).map((p) => p.name),
+		).toEqual(["funding-api", "funding-web"]);
+		expect(
+			projectsInSlice(ledgerProjects, "shell", ["src/ledger"]).map((p) => p.name),
+		).toEqual(["shell-web"]);
+	});
+
+	it("matches bare tokens across multiple custom roots while keeping explicit paths scoped", () => {
+		const multiRootProjects = [
+			view({ name: "shop-api", projectDirectory: "apps/shop/api" }),
+			view({ name: "shop-domain", projectDirectory: "packages/shop/domain" }),
+			view({ name: "billing-api", projectDirectory: "apps/billing/api" }),
+		];
+
+		expect(
+			projectsInSlice(multiRootProjects, "shop", ["apps", "packages"]).map((p) => p.name),
+		).toEqual(["shop-api", "shop-domain"]);
+		expect(
+			projectsInSlice(multiRootProjects, "apps/shop", ["apps", "packages"]).map((p) => p.name),
+		).toEqual(["shop-api"]);
 	});
 });
 
@@ -231,5 +292,45 @@ describe("classifySliceProjects", () => {
 			"shell",
 		]);
 		expect(result.skip).toEqual([]);
+	});
+
+	it("classifies slices under custom includeProjects roots", () => {
+		const result = classifySliceProjects(
+			[
+				view({
+					name: "funding-api",
+					projectDirectory: "src/ledger/funding/api",
+					main: "src/main.ts",
+				}),
+				view({
+					name: "funding-web",
+					projectDirectory: "src/ledger/funding/web",
+					main: "src/main.ts",
+					scripts: { dev: "vite" },
+				}),
+				view({
+					name: "funding-domain",
+					projectDirectory: "src/ledger/funding/domain",
+					main: "src/index.ts",
+				}),
+				view({
+					name: "shell-web",
+					projectDirectory: "src/ledger/shell.web",
+					main: "src/main.ts",
+					scripts: { dev: "vite" },
+				}),
+				view({
+					name: "billing-api",
+					projectDirectory: "src/ledger/billing/api",
+					main: "src/main.ts",
+				}),
+			],
+			["src/ledger/funding", "shell"],
+			["src/ledger"],
+		);
+
+		expect(result.flux.map((p) => p.name)).toEqual(["funding-api"]);
+		expect(result.defer.map((p) => p.name)).toEqual(["funding-web", "shell-web"]);
+		expect(result.skip.map((p) => p.name)).toEqual(["funding-domain"]);
 	});
 });

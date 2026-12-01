@@ -4,6 +4,7 @@ import { mixwith } from "@decohere/core/extensibility";
 import type { FileEx } from "@decohere/core/io";
 import type { Subscription } from "@decohere/core/system";
 import { Subject } from "@decohere/core/system";
+import { WorkspaceDefaults } from "../const.js";
 import { WorkspaceConfigurationError } from "../errors.js";
 import { HasPackageJson } from "./has-package-json.mixin.js";
 import { HasTsConfig } from "./has-tsconfig.mixin.js";
@@ -69,6 +70,23 @@ export class Workspace extends mixwith(HasPackageJson, HasTsConfig) {
 
 	public get rootDir(): string {
 		return this.#config.rootDir ?? "./";
+	}
+
+	/**
+	 * Static directory prefixes of the workspace's `includeProjects` globs (e.g. `["projects"]`
+	 * by default, `["src/ledger"]` for `src/ledger/**\/package.json`, `[""]` for `**\/package.json`).
+	 */
+	public get projectRoots(): readonly string[] {
+		const patterns = this.#config.includeProjects ?? WorkspaceDefaults.includeProjects;
+		const roots = new Set<string>();
+		for (const pattern of patterns) {
+			const normalized = pattern.replaceAll("\\", "/").replace(/^(?:\.\/)+/, "");
+			const segments = normalized.split("/");
+			const wildcardIndex = segments.findIndex((segment) => /[*?[\]{}!]/.test(segment));
+			const prefix = wildcardIndex <= 0 ? "" : segments.slice(0, wildcardIndex).join("/");
+			roots.add(prefix);
+		}
+		return [...roots];
 	}
 
 	/**
