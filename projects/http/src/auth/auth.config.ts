@@ -36,4 +36,10 @@ export class AuthConfig {
 
 	/** Static principal injected for every request (development only). */
 	public devStatic?: Principal;
+
+	/** Optional config-file settings for session-cookie authentication. */
+	public session?: {
+		cookie?: string;
+		origins?: string[];
+	};
 }

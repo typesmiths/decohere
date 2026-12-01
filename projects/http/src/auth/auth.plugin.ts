@@ -7,6 +7,7 @@ import type { PrincipalMapper, TokenServiceConfig } from "./auth.types.js";
 import { assertDevStaticAllowed, assertNonEmptyAudience } from "./auth.types.js";
 import type { AbilityFactory } from "./casl-authorization.service.js";
 import { CaslAuthorizationService } from "./casl-authorization.service.js";
+import { type SessionAuthOptions, SessionAuthStrategy } from "./session-auth.strategy.js";
 import { TokenService } from "./token-service.js";
 
 export type AuthOptions = {
@@ -25,11 +26,20 @@ export type AuthOptions = {
 	 * ```
 	 */
 	principalMapper?: PrincipalMapper;
+	/**
+	 * Server-side session cookie authentication, standalone or alongside JWTs.
+	 *
+	 * @example
+	 * ```ts
+	 * builder.use(auth(abilities, { session: { cookie: "session", store: SessionStoreToken } }));
+	 * ```
+	 */
+	session?: SessionAuthOptions;
 };
 
 /**
- * Configure JWT authentication from the `auth` config section and wire up a CASL authorization
- * service.
+ * Configure authentication (JWT from the `auth` config section, server-side session cookies, or
+ * both) and wire up a CASL authorization service.
  *
  * By default, `defineAbilitiesFor` grants `manage`/`all` for the `admin` role and maps
  * `principal.scopes` of the form `"action:Subject"` to CASL rules. Pass a custom `abilityFactory`
@@ -42,13 +52,9 @@ export type AuthOptions = {
  * builder.use(config(YamlDataSource)).use(auth());
  * ```
  *
- * @example Custom override:
+ * @example Session cookies:
  * ```ts
- * builder.use(auth((principal) => {
- *   const { can, build } = new AbilityBuilder(createMongoAbility);
- *   // custom logic ...
- *   return build();
- * }));
+ * builder.use(auth(abilities, { session: { cookie: "session", store: SessionStoreToken } }));
  * ```
  */
 export function auth(
@@ -59,17 +65,41 @@ export function auth(
 		builder.registerPreBuildStep(async (configService, containerBuilder: ContainerBuilder) => {
 			const authConfig = await configService.get(AuthConfig);
 			const tokenConfig = toTokenServiceConfig(authConfig);
-			const tokenService = new TokenService(tokenConfig, options?.principalMapper);
-			containerBuilder.registerSingleton(TokenServiceToken, tokenService);
+			const tokenService =
+				tokenConfig != null
+					? new TokenService(tokenConfig, options?.principalMapper)
+					: undefined;
+			if (tokenService != null) {
+				containerBuilder.registerSingleton(TokenServiceToken, tokenService);
+			}
+
+			const sessionStrategy =
+				options?.session != null
+					? new SessionAuthStrategy({
+							...options.session,
+							cookie: options.session.cookie ?? authConfig.session?.cookie ?? "session",
+							origins: [
+								...(authConfig.session?.origins ?? []),
+								...(options.session.origins ?? []),
+							],
+						})
+					: undefined;
+
+			if (tokenService == null && sessionStrategy == null) {
+				throw new Error(
+					"AuthConfig must specify one of: discoveryUrl, jwksUrl, publicKey, secret, or devStatic (or pass auth(..., { session }))",
+				);
+			}
+
 			containerBuilder.registerSingleton(
 				AuthorizationServiceToken,
-				new CaslAuthorizationService(abilityFactory, tokenService),
+				new CaslAuthorizationService(abilityFactory, tokenService, sessionStrategy),
 			);
 		});
 	};
 }
 
-function toTokenServiceConfig(config: AuthConfig): TokenServiceConfig {
+function toTokenServiceConfig(config: AuthConfig): TokenServiceConfig | undefined {
 	// Prefer real verification strategies over devStatic so a leftover
 	// development block cannot disable OIDC/JWKS in any environment.
 	if (config.discoveryUrl != null) {
@@ -97,7 +127,5 @@ function toTokenServiceConfig(config: AuthConfig): TokenServiceConfig {
 		assertDevStaticAllowed();
 		return { devStatic: config.devStatic };
 	}
-	throw new Error(
-		"AuthConfig must specify one of: discoveryUrl, jwksUrl, publicKey, secret, or devStatic",
-	);
+	return undefined;
 }

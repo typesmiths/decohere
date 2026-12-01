@@ -491,6 +491,7 @@ export class FastifyProvider implements HttpProvider {
 			requestId,
 			url,
 			method,
+			protocol: fastifyRequest.protocol,
 			params,
 			query,
 			body,

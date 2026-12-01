@@ -1,3 +1,4 @@
+import type { LifetimeScope } from "@decohere/crucible";
 import { isDevelopmentEnv } from "@decohere/core/system";
 export type Principal = {
 	sub: string;
@@ -57,6 +58,7 @@ export interface IAuthorizationService {
 		request: import("../routing/http.types.js").HttpRequest,
 		action: string,
 		subject: string,
+		scope?: LifetimeScope,
 	): Promise<Principal>;
 	/**
 	 * Verify the request has a valid principal without checking a CASL ability.
@@ -64,6 +66,7 @@ export interface IAuthorizationService {
 	 */
 	authenticateRequest(
 		request: import("../routing/http.types.js").HttpRequest,
+		scope?: LifetimeScope,
 	): Promise<Principal>;
 	authorize(principal: Principal, action: string, subject: string): Promise<void>;
 }

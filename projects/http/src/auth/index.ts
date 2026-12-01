@@ -4,4 +4,7 @@ export * from "./auth.plugin.js";
 export * from "./auth.types.js";
 export * from "./casl-authorization.service.js";
 export * from "./principal-provider.js";
+export * from "./session-auth.strategy.js";
+export * from "./session-cookie.value.js";
+export * from "./session-store.contract.js";
 export * from "./token-service.js";
