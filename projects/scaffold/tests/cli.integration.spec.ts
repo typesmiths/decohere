@@ -955,7 +955,7 @@ describe("decohere add auth0", () => {
 		await runCliAsNodeBin(["create", "webapi", "my-app", ...NON_INTERACTIVE]);
 		const older = "/my-app/projects/api/src/main.ts";
 		const built = readFileSync(main, "utf8").replace(
-			"export function createApp() {\n\treturn ",
+			/export function createApp\([^)]*\) \{\n\treturn /,
 			"const app = await ",
 		);
 		writeFileSync(older, built);

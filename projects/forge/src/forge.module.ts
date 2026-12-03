@@ -7,6 +7,7 @@ import { createWorkspace } from "./create-workspace.js";
 import { DependencyPinner } from "./packaging/dependency-pinner.service.js";
 import { ImportGraph } from "./packaging/import-graph.service.js";
 import { DependencyResolver } from "./services/dependency-resolver.service.js";
+import { DevImportGuard } from "./services/dev-import-guard.service.js";
 import { FileWriterService } from "./services/file-writer.service.js";
 import { SwcTranspiler } from "./services/swc-transpiler.js";
 import { TypeEmitter } from "./services/type-emitter.js";
@@ -53,6 +54,7 @@ export class ForgeModule extends ModuleManifest {
 		builder.registerSingleton(TransformerKey, SwcTranspiler);
 		builder.registerSingleton(TransformerKey, TypeEmitter);
 		builder.registerSingleton(DependencyResolver);
+		builder.registerSingleton(DevImportGuard);
 		builder.registerSingleton(ImportGraph);
 		builder.registerSingleton(DependencyPinner);
 		builder.registerSingleton(FileWriterService);

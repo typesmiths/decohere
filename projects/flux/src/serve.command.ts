@@ -25,6 +25,10 @@ export class ServeCommand extends DecohereCommand {
 			(value: string) => resolveRebootDebounceMs(Number(value)),
 			DEFAULT_REBOOT_DEBOUNCE_MS,
 		);
+		this.option(
+			"--no-dev",
+			"Boot package.json main directly, skipping a sibling main.dev.ts entrypoint",
+		);
 	}
 
 	public override runsUntilStopped(): boolean {
