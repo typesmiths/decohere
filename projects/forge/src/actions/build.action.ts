@@ -7,6 +7,7 @@ import { Trace } from "@decohere/devkit/diagnostics";
 import type { FileEx } from "@decohere/core/io";
 import { scribe } from "@decohere/scribe";
 import { ForgeError } from "../errors.js";
+import { DevImportGuard } from "../services/dev-import-guard.service.js";
 import { runOwnScripts } from "../services/own-scripts.js";
 import { FileWriterService } from "../services/file-writer.service.js";
 import type { TransformResponse } from "../types/transform-response.model.js";
@@ -26,6 +27,7 @@ export class Build implements Action<BuildOptions> {
 		private readonly workspace: Workspace,
 		@inject(TransformerKey) private readonly transformers: Transformer[],
 		private readonly fileWriter: FileWriterService,
+		private readonly devImportGuard: DevImportGuard = new DevImportGuard(),
 	) {
 		if (!transformers || transformers.length === 0) {
 			throw new ForgeError("At least one transformer is required");
@@ -40,6 +42,7 @@ export class Build implements Action<BuildOptions> {
 		const { configuration: buildConfig } = options;
 		const projects = this.workspace.getProjects(buildConfig);
 		const compiled = projects.filter((project) => project.getOwnScript("build") == null);
+		await this.devImportGuard.checkProjects(compiled, projects);
 		void this.fileWriter.warmup(compiled);
 		const transformResults = compiled.length > 0 ? await this.build(compiled) : [];
 

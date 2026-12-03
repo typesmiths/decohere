@@ -208,6 +208,12 @@ Design record: [ADR 0017](../../docs/contributing/adr/0017-dependency-manifests-
 
 `forge link` is a development tool: it symlinks build output into a consumer's `node_modules`. Like `forge build`, it cleans `dist` first. Without `--build` it then links an output folder holding only `package.json` files, so run it with `--build` (or build again afterwards). It is not a way to make a release build runnable; use `forge package` for that.
 
+## Dev-only code (`*.dev.ts`, `dev/`)
+
+Files ending in `.dev.ts` / `.dev.tsx` / `.dev.mts` / `.dev.cts` and anything under a `dev/` folder (`dev/**`, `**/dev/**`) are excluded from the `Release` configuration: `forge build --configuration release` and `forge package` never compile or ship them, while `debug` (used by `flux serve` and tests) compiles them normally.
+
+Both `forge build --configuration release` and `forge typecheck --configuration release` run a static leak check (`DevImportGuard`) before compiling and fail if any shipped file imports a dev-only file — whether relative or across workspace packages, static, type-only, re-exported, or dynamic literal `import(...)`. Put local-only wiring (dev auth routes, seeders, fake adapters) in `src/main.dev.ts` and `src/dev/` so `src/main.ts` stays pure production composition; `flux serve` boots `src/main.dev.ts` automatically ([Flux — Dev entrypoint](../flux/README.md#dev-entrypoint-maindevts)). Design record: [ADR 0028](../../docs/contributing/adr/0028-dev-only-code.md).
+
 ## Working on this package
 
 For contributors to Decohere: how the package is laid out and tested. Using it needs nothing below.

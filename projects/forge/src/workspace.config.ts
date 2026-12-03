@@ -12,14 +12,35 @@ export const Debug: ForgeConfiguration = {
 	copyFiles: ["**/__fixtures__/**", "**/.decohere.js", "**/.decohere.*.js"],
 };
 
+/**
+ * File patterns reserved for local development: excluded from {@link Release} builds and packages,
+ * and blocked from being imported by shipped code.
+ */
+export const DEV_ONLY_IGNORE = [
+	"**/*.dev.ts",
+	"**/*.dev.tsx",
+	"**/*.dev.mts",
+	"**/*.dev.cts",
+	"dev/**",
+	"**/dev/**",
+] as const;
+
 export const Release: ForgeConfiguration = {
 	name: "release",
 	pack: true,
 	targets: [BuildTargets.es6, BuildTargets.types],
 	// Published output: no inline maps (they carry full source and build-machine paths).
 	sourceMaps: false,
-	// Tests and benchmarks are not shipped: they import dev-only packages (vitest, @swc/core).
-	ignore: ["**/*.spec.ts", "**/*.test.ts", "**/*.bench.ts", "tests/**", "e2e/**", "bench/**"],
+	// Tests, benchmarks, and dev-only files are not shipped.
+	ignore: [
+		"**/*.spec.ts",
+		"**/*.test.ts",
+		"**/*.bench.ts",
+		"tests/**",
+		"e2e/**",
+		"bench/**",
+		...DEV_ONLY_IGNORE,
+	],
 	// A configuration's copyFiles sit next to the emitted JS under es6/ and types/ (for
 	// import.meta.url). A repo's own files go in its .decohere.js, not in these defaults.
 };

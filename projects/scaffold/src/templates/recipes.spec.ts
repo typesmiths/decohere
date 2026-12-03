@@ -5,7 +5,8 @@
  */
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { App } from "@decohere/core/hosting";
+import type { App, BuilderPlugin } from "@decohere/core/hosting";
+import { configureHttp, Controller, Get } from "@decohere/http";
 import { startTestApp } from "@decohere/http/testing";
 import { resetMemfs } from "@decohere/testing";
 import { vol } from "memfs";
@@ -38,7 +39,7 @@ describe.each(recipes)("the %s recipe", (recipe) => {
 		vi.stubEnv("LOG_LEVEL", "warn");
 		const entry = join(new Templates().recipesDir, recipe, "projects/app-name/src/app.ts");
 		const { createApp } = (await import(pathToFileURL(entry).href)) as {
-			createApp: () => App | Promise<App>;
+			createApp: (...plugins: BuilderPlugin[]) => App | Promise<App>;
 		};
 
 		await using api = await startTestApp(createApp());
@@ -48,5 +49,32 @@ describe.each(recipes)("the %s recipe", (recipe) => {
 		expect(hello.status).toBe(200);
 		expect(await hello.json()).toEqual({ message: "Hello from app-name" });
 		expect(health.status).toBe(200);
+	});
+
+	it("layers extra plugins passed to createApp (for main.dev.ts or tests)", async () => {
+		vi.stubEnv("CONFIG_DIR", serveConfig(recipe));
+		vi.stubEnv("NODE_ENV", "production");
+		vi.stubEnv("LOG_LEVEL", "warn");
+
+		@Controller({ prefix: "/dev" })
+		class DevProbeController {
+			@Get("/ping")
+			public ping() {
+				return { dev: true };
+			}
+		}
+
+		const entry = join(new Templates().recipesDir, recipe, "projects/app-name/src/app.ts");
+		const { createApp } = (await import(pathToFileURL(entry).href)) as {
+			createApp: (...plugins: BuilderPlugin[]) => App | Promise<App>;
+		};
+
+		await using api = await startTestApp(
+			createApp(configureHttp({ controllers: [DevProbeController] })),
+		);
+		const dev = await fetch(`${api.baseUrl}/dev/ping`);
+
+		expect(dev.status).toBe(200);
+		expect(await dev.json()).toEqual({ dev: true });
 	});
 });

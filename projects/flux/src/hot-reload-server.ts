@@ -58,6 +58,18 @@ export function formatFluxRebootReady(labels: readonly string[], elapsedMs: numb
 	return wrapFluxBanner("FLUX READY", [who, `${Math.max(0, Math.round(elapsedMs))}ms`]);
 }
 
+function toDevEntryPath(entryPath: string): string | undefined {
+	const match = /^(.*?)(\.[cm]?tsx?)$/.exec(entryPath);
+	if (match == null) {
+		return undefined;
+	}
+	const [, stem, ext] = match;
+	if (stem.endsWith(".dev")) {
+		return undefined;
+	}
+	return `${stem}.dev${ext}`;
+}
+
 /** Process-wide: Node's ESM cache is process-global, including across HotReloadServer instances. */
 let moduleVersionSeq = 0;
 
@@ -87,6 +99,12 @@ export interface HotReloadServerOptions {
 	 * window only pays off for saves known to come at a steady pace inside it.
 	 */
 	rebootDebounceMs?: number;
+	/**
+	 * Boot a sibling `*.dev.ts` entrypoint (e.g. `src/main.dev.ts` beside `src/main.ts`) when
+	 * present in the active configuration. Defaults to `true`; set `false` (`--no-dev`) to boot
+	 * `package.json` `main` directly.
+	 */
+	dev?: boolean;
 }
 
 type EntryState = {
@@ -146,8 +164,9 @@ export class HotReloadServer extends EventEmitter<HotReloadServerEvents> {
 
 		const workspace = this.requireWorkspace();
 		const selected = this.resolveProjects(buildConfig, options);
+		const useDevEntry = options.dev !== false;
 		for (const project of selected) {
-			const entryPath = path.resolve(project.getSourceEntryPath());
+			const entryPath = this.resolveEntryPath(project, useDevEntry);
 			this.entries.set(entryPath, { path: entryPath, label: project.name });
 		}
 
@@ -331,6 +350,19 @@ export class HotReloadServer extends EventEmitter<HotReloadServerEvents> {
 			selected.push(found);
 		}
 		return selected;
+	}
+
+	private resolveEntryPath(project: Project, useDevEntry: boolean): string {
+		const mainEntry = path.resolve(project.getSourceEntryPath());
+		if (!useDevEntry) {
+			return mainEntry;
+		}
+		const devEntry = toDevEntryPath(mainEntry);
+		if (devEntry != null && this.loader.hasSourceFile(devEntry)) {
+			this.logger.info(`Serving ${project.name} via ${this.formatTrigger(devEntry)}`);
+			return devEntry;
+		}
+		return mainEntry;
 	}
 
 	/**
