@@ -48,8 +48,10 @@ export class Builder<T extends App = App> {
 		this.applicationName = options?.applicationName;
 	}
 
-	public use(plugin: BuilderPlugin): this {
-		plugin(this);
+	public use(...plugins: BuilderPlugin[]): this {
+		for (const plugin of plugins) {
+			plugin(this);
+		}
 		return this;
 	}
 

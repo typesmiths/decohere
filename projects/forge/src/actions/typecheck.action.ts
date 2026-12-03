@@ -6,6 +6,7 @@ import { Trace } from "@decohere/devkit/diagnostics";
 import { scribe } from "@decohere/scribe";
 import ts from "typescript";
 import { ForgeError } from "../errors.js";
+import { DevImportGuard } from "../services/dev-import-guard.service.js";
 import { runOwnScripts } from "../services/own-scripts.js";
 import { TypeEmitter } from "../services/type-emitter.js";
 
@@ -21,6 +22,7 @@ export class TypeCheck implements Action<TypeCheckOptions> {
 	public constructor(
 		private readonly workspace: Workspace,
 		private readonly typeEmitter: TypeEmitter,
+		private readonly devImportGuard: DevImportGuard = new DevImportGuard(),
 	) {}
 
 	public run = async (options: TypeCheckOptions): Promise<ActionResponse> => {
@@ -28,6 +30,7 @@ export class TypeCheck implements Action<TypeCheckOptions> {
 		// A project with its own `check` script (`astro check`, `svelte-check`) is checked by it:
 		// only the framework's checker reads its component files and its virtual modules.
 		const checked = projects.filter((project) => project.getOwnScript("check") == null);
+		await this.devImportGuard.checkProjects(checked, projects);
 		for (const project of checked) {
 			this.#logger.info(`Type-checking ${project.name}`);
 		}

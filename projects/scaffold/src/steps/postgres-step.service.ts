@@ -45,7 +45,7 @@ function providerEdit(orm: Orm, app: string): SourceEdit {
 			'import { SampleEntityRepository } from "./repositories/sample.repository.js";',
 		],
 		isDone: (source) => source.includes(`${plugin}(`),
-		apply: AppSource.insertBefore(/^[ \t]*\.build\(\)/, call),
+		apply: AppSource.insertBefore(/^[ \t]*\.(?:use\(\.\.\.plugins\)|build\(\))/, call),
 		byHand: [`and, before .build(): ${call.replaceAll(/\n\t*/g, " ")}`],
 	};
 }
