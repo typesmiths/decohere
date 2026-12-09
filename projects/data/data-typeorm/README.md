@@ -31,6 +31,8 @@ builder.use(
 
 Building the app connects to nothing. When the app starts, before hosted services and the server, it bootstraps (given a `database`) and initializes each `DataSource`, then each data source applies pending migrations (`migrateOnStart`), synchronizes (`synchronize`) and seeds (`seed(dataSource)`), as its config says. TypeORM itself is never given `synchronize`. If the database is down, that step is retried until it isn't, holding back the hosted services; until then a request for the unit of work answers 503 ([data](../data/README.md#setting-up-the-database)). A singleton that injects the `DataSource` itself gets it uninitialized until then.
 
+On Postgres, a column whose type an entity changed (a `uuid` id that became `varchar(120)`, say) is converted in place before `synchronize`, with `ALTER COLUMN … TYPE … USING`, so its rows keep their values. TypeORM's own sync would drop the column and add it again, which fails on a table with rows. Foreign keys to or from that column are dropped first, and `synchronize` adds them back. If a value doesn't cast, nothing changes and the start fails with a `ColumnTypeConversionError` naming the table, the column and both types. Only `synchronize` does this: a deployed database changes through migrations.
+
 Config is plain data, so a TypeORM option that isn't, such as a `driver`, is given in code: `typeOrm({ …, dataSourceOptions: { driver } })`. It is spread over what config gives, so code wins only for what it sets. An app whose data sources share one `pg` pool passes each the same driver. `db generate`'s connection as the migrate role doesn't use it.
 
 Mapping rules for the tracker:
