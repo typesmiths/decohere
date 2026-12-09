@@ -25,7 +25,25 @@ RUN npm install --global npm@latest && npm add --global pnpm@10
 
 RUN mkdir -p /home/${USERNAME}/.config/pnpm /home/${USERNAME}/.pnpm-store && chown -R ${USERNAME}:${USERNAME} /home/${USERNAME}/.config /home/${USERNAME}/.pnpm-store && printf "store-dir=/home/${USERNAME}/.pnpm-store\n" > /home/${USERNAME}/.config/pnpm/rc
 
-RUN apt-get update && apt-get install -y --no-install-recommends gh && rm -rf /var/lib/apt/lists/*
+# gh from GitHub's own apt repository, pinned: Debian's is too old to add a PR to a merge queue.
+# Bump GH_VERSION to a current release (https://github.com/cli/cli/releases) from time to time.
+ARG GH_VERSION=2.106.0
+RUN curl -fsSLo /usr/share/keyrings/githubcli-archive-keyring.gpg https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+	&& echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list \
+	&& apt-get update && apt-get install -y --no-install-recommends gh=${GH_VERSION} && rm -rf /var/lib/apt/lists/*
+
+# git signs in to GitHub through gh, for any user, once `gh auth login` has run or GH_TOKEN is
+# set: the same helper `gh auth setup-git` writes, without each app patching its Dockerfile.
+RUN git config --system --add credential.https://github.com.helper '' \
+	&& git config --system --add credential.https://github.com.helper '!/usr/bin/gh auth git-credential' \
+	&& git config --system --add credential.https://gist.github.com.helper '' \
+	&& git config --system --add credential.https://gist.github.com.helper '!/usr/bin/gh auth git-credential'
+
+# The Postgres 16 client (psql, pg_dump, pg_restore, pg_isready) from PGDG, to match the postgres:16
+# a scaffolded app runs: Debian's own client is another major version.
+RUN curl -fsSLo /usr/share/keyrings/postgresql.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+	&& echo "deb [signed-by=/usr/share/keyrings/postgresql.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+	&& apt-get update && apt-get install -y --no-install-recommends postgresql-client-16 && rm -rf /var/lib/apt/lists/*
 
 RUN curl -sSfL https://raw.githubusercontent.com/auth0/auth0-cli/v1.39.0/install.sh | sh -s -- -b /usr/local/bin v1.39.0
 

@@ -117,7 +117,7 @@ describe.each([
 		]);
 		expect(read("projects/api/src/migrations/index.ts")).toContain(migrations[0].slice(0, -3));
 		expect(read(".devcontainer/docker-compose.yml")).toContain("image: postgres:16");
-		expect(read(".devcontainer/Dockerfile")).toContain("postgresql-client");
+		expect(read(".devcontainer/Dockerfile")).not.toContain("postgresql-client");
 		expect(read("config/config.yaml")).toContain("- name: api");
 		expect(read(".env")).toContain("API_DB_NAME=my_app_api_dev");
 		const manifest = JSON.parse(read("projects/api/package.json")) as {
