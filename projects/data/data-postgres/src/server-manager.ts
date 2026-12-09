@@ -40,6 +40,12 @@ export type ProvisionRolesOptions = {
  */
 const MAINTENANCE_DATABASE = "postgres";
 
+/**
+ * The advisory lock every bootstrap on a server takes. Advisory locks are per database, and every
+ * bootstrap connects to the maintenance database, so this one key covers the server.
+ */
+const BOOTSTRAP_LOCK = "decohere.bootstrap";
+
 export class PostgresServerManager {
 	private pool: Pool;
 	private client: import("pg").PoolClient;
@@ -76,6 +82,21 @@ export class PostgresServerManager {
 			throw new DataConfigurationError(
 				`Cannot connect to PostgreSQL at ${host}:${port}. Is the server running? Cause: ${cause}`,
 			);
+		}
+	}
+
+	/**
+	 * Run `work` holding the server's bootstrap lock. Postgres refuses concurrent changes to the
+	 * same databases, roles and grants (`tuple concurrently updated`, or a duplicate database)
+	 * rather than queueing them, so a second process waits here, then finds what the first made.
+	 * The lock is the connection's: it goes when the connection does.
+	 */
+	public async exclusively<T>(work: () => Promise<T>): Promise<T> {
+		await this.client.query("SELECT pg_advisory_lock(hashtext($1))", [BOOTSTRAP_LOCK]);
+		try {
+			return await work();
+		} finally {
+			await this.client.query("SELECT pg_advisory_unlock(hashtext($1))", [BOOTSTRAP_LOCK]);
 		}
 	}
 
