@@ -27,7 +27,7 @@ RUN mkdir -p /home/${USERNAME}/.config/pnpm /home/${USERNAME}/.pnpm-store && cho
 
 # gh from GitHub's own apt repository, pinned: Debian's is too old to add a PR to a merge queue.
 # Bump GH_VERSION to a current release (https://github.com/cli/cli/releases) from time to time.
-ARG GH_VERSION=2.106.0
+ARG GH_VERSION=2.108.0
 RUN curl -fsSLo /usr/share/keyrings/githubcli-archive-keyring.gpg https://cli.github.com/packages/githubcli-archive-keyring.gpg \
 	&& echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list \
 	&& apt-get update && apt-get install -y --no-install-recommends gh=${GH_VERSION} && rm -rf /var/lib/apt/lists/*
