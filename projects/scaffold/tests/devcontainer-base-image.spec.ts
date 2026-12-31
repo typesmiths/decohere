@@ -44,8 +44,29 @@ describe("published app Dev Container base image", () => {
 		expect(content).toContain("chown -R node /commandhistory");
 		expect(content).toContain("PROMPT_COMMAND='history -a'");
 		expect(content).toContain("pnpm@10");
-		expect(content).toContain("apt-get install -y --no-install-recommends gh");
 		expect(content).toContain("USER ${USERNAME}");
 		expect(content).toContain("bootloader.js");
+	});
+
+	it("has gh at a pinned release from GitHub's own apt repository, new enough for merge queues", () => {
+		const content = realFs.readFileSync(DOCKERFILE, "utf8");
+		expect(content).toContain("https://cli.github.com/packages");
+		expect(content).toContain("install -y --no-install-recommends gh=${GH_VERSION}");
+		const pinned = /^ARG GH_VERSION=(\d+)\.(\d+)\.(\d+)$/m.exec(content);
+		expect(pinned).not.toBeNull();
+		expect(Number(pinned![1]) * 1000 + Number(pinned![2])).toBeGreaterThanOrEqual(2_106);
+	});
+
+	it("lets git sign in to GitHub through gh, for every user", () => {
+		const content = realFs.readFileSync(DOCKERFILE, "utf8");
+		expect(content).toContain(
+			"git config --system --add credential.https://github.com.helper '!/usr/bin/gh auth git-credential'",
+		);
+	});
+
+	it("has the Postgres 16 client from PGDG, to match the scaffold's postgres:16", () => {
+		const content = realFs.readFileSync(DOCKERFILE, "utf8");
+		expect(content).toContain("https://apt.postgresql.org/pub/repos/apt trixie-pgdg main");
+		expect(content).toContain("postgresql-client-16");
 	});
 });
