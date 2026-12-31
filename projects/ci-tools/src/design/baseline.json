@@ -49,7 +49,7 @@
     "namespaceObjects": 1,
     "severalClasses": 1,
     "bannedNames": 1,
-    "noRole": 3,
+    "noRole": 2,
     "specsAway": 2
   },
   "data-mikro-orm": {
@@ -101,7 +101,7 @@
     "namespaceObjects": 4,
     "severalClasses": 3,
     "bannedNames": 6,
-    "noRole": 35,
+    "noRole": 34,
     "envReads": 2,
     "specsAway": 38
   },
