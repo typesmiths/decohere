@@ -36,7 +36,11 @@
     "design:check": "node projects/ci-tools/src/design/design-check.mjs",
     "forge": "node --import ./tools/register.mjs projects/cli/src/forge.ts",
     "flux": "node --import ./tools/register.mjs projects/cli/src/flux.ts",
-    "test:docker": "vitest run --project docker --silent=passed-only"
+    "test:docker": "vitest run --project docker --silent=passed-only",
+    "intel:up": "curl -sf http://127.0.0.1:11434/api/version >/dev/null 2>&1 && docker compose -f compose.intel.yml up -d || docker compose -f compose.intel.yml --profile ollama up -d",
+    "intel:down": "docker compose -f compose.intel.yml --profile ollama down",
+    "intel:pull": "docker compose -f compose.intel.yml pull",
+    "intel:status": "docker compose -f compose.intel.yml ps"
   },
   "dependencies": {
     "@casl/ability": "^6.8.1",

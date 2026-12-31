@@ -1,0 +1,127 @@
+{
+  "name": "decohere-architecture",
+  "version": "1.0.0",
+  "includeRoots": ["projects"],
+  "excludePatterns": [
+    "/dist/",
+    "/node_modules/",
+    "/__fixtures__/",
+    "/__mocks__/",
+    "/testing/",
+    "/tests/",
+    "/templates/"
+  ],
+  "layers": {
+    "domain": "Core framework libraries and models (core, crucible, config, workspace, forge, flux, devkit, scaffold, http, data, scribe): pure contracts, models, services, and tooling logic kept pure of host environment checks (no process.env.VITEST/CI) and vendor adapters.",
+    "data": "Persistence provider implementations (data-postgres, data-mikro-orm, data-typeorm, data-memory) implementing @decohere/data contracts.",
+    "edge": "Vendor adapters and host edge implementations (http-fastify, scribe-pino, scribe-console) implementing base package contracts.",
+    "contract": "Base facade and contract packages (data/data, scribe/scribe) defining interfaces, tokens, and contracts without vendor imports.",
+    "wiring": "CLI entrypoints and launchers (cli, create, ci-tools) that read process.env/argv and wire packages together.",
+    "ui": "UI assets or browser-facing modules if any.",
+    "test": "Test utilities and Vitest helpers (projects/testing).",
+    "mixed": "Mixes vendor/host edge code into a base contract/domain package, or mixes multiple unrelated responsibilities in one file.",
+    "unknown": "Does not fit any defined layer."
+  },
+  "packageRules": [
+    {
+      "pathPattern": "^projects/(data)/data/src/",
+      "expectedLayer": "contract",
+      "moduleGroup": 1,
+      "packageTemplate": "data",
+      "wiringPatterns": ["(^|/)index\\.ts$", "(^|/)const\\.ts$", "(^|/)tokens\\.ts$"]
+    },
+    {
+      "pathPattern": "^projects/(data)/([^/]+)/src/",
+      "expectedLayer": "data",
+      "moduleGroup": 1,
+      "packageTemplate": "$2",
+      "wiringPatterns": ["(^|/)index\\.ts$", "(^|/)const\\.ts$"]
+    },
+    {
+      "pathPattern": "^projects/(scribe)/scribe/src/",
+      "expectedLayer": "contract",
+      "moduleGroup": 1,
+      "packageTemplate": "scribe",
+      "wiringPatterns": ["(^|/)index\\.ts$"]
+    },
+    {
+      "pathPattern": "^projects/(scribe)/([^/]+)/src/",
+      "expectedLayer": "edge",
+      "moduleGroup": 1,
+      "packageTemplate": "$2",
+      "wiringPatterns": ["(^|/)index\\.ts$"]
+    },
+    {
+      "pathPattern": "^projects/(http-fastify)/src/",
+      "expectedLayer": "edge",
+      "moduleGroup": 1,
+      "packageTemplate": "http-fastify",
+      "wiringPatterns": ["(^|/)index\\.ts$"]
+    },
+    {
+      "pathPattern": "^projects/(cli|create|ci-tools)/src/",
+      "expectedLayer": "wiring",
+      "moduleGroup": 1,
+      "packageTemplate": "$1"
+    },
+    {
+      "pathPattern": "^projects/(testing)/src/",
+      "expectedLayer": "test",
+      "moduleGroup": 1,
+      "packageTemplate": "testing"
+    },
+    {
+      "pathPattern": "^projects/([^/]+)/src/",
+      "expectedLayer": "domain",
+      "moduleGroup": 1,
+      "packageTemplate": "$1",
+      "wiringPatterns": ["(^|/)index\\.ts$", "(^|/)const\\.ts$", "(^|/)tokens\\.ts$"]
+    }
+  ],
+  "examples": [
+    {
+      "path": "projects/workspace/src/models/package-aliases.ts",
+      "currentPackage": "workspace",
+      "semanticLayer": "domain",
+      "misplaced": false,
+      "recommendedPackage": null,
+      "summary": "Canonical workspace package alias builder and specifier resolver owned by @decohere/workspace.",
+      "signals": ["single-owner-model"]
+    },
+    {
+      "path": "projects/http-fastify/src/fastify.provider.ts",
+      "currentPackage": "http-fastify",
+      "semanticLayer": "edge",
+      "misplaced": false,
+      "recommendedPackage": null,
+      "summary": "Fastify adapter implementing the @decohere/http HttpProvider contract.",
+      "signals": ["vendor-adapter"]
+    },
+    {
+      "path": "projects/data/data-typeorm/src/typeorm.plugin.ts",
+      "currentPackage": "data-typeorm",
+      "semanticLayer": "data",
+      "misplaced": false,
+      "recommendedPackage": null,
+      "summary": "TypeORM persistence provider implementing @decohere/data repository contracts.",
+      "signals": ["orm-provider"]
+    }
+  ],
+  "extraGuidance": [
+    "ADR 0027: One class per job, files named <thing>.<role>.ts, specs beside the code; no new loose exported functions (plugin factories, decorators, define* helpers, is*/has* predicates excepted), namespace objects, utils, .types.ts, or .store.ts files.",
+    "Architecture §1: Keep libraries pure of their host — no process.env, process.env.VITEST, NODE_ENV === 'test', or process.env.CI checks in library code (only CLI bins and config sources read env).",
+    "Architecture §2: Base packages (http, data, scribe) hold contracts and must NEVER import concrete vendors (fastify, typeorm, @mikro-orm, pino, pg).",
+    "Architecture §3: One owner per fact (e.g. workspace owns package discovery and aliases; forge and flux consume it)."
+  ],
+  "standardsDocs": {
+    "structure": [
+      "docs/contributing/architecture/README.md",
+      "docs/contributing/style/README.md"
+    ],
+    "code": [
+      "docs/contributing/style/README.md",
+      "docs/contributing/standards/code.md",
+      "docs/contributing/standards/dos-and-donts.md"
+    ]
+  }
+}
