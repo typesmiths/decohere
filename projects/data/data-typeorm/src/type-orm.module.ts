@@ -19,6 +19,7 @@ import {
 import type { ContainerBuilder, LifetimeScope } from "@decohere/crucible";
 import { memoize } from "@decohere/core/caching";
 import type { DataSource, Logger } from "typeorm";
+import { ColumnTypeService } from "./column-type.service.js";
 import { DataSourceFactory } from "./data-source.factory.js";
 import type { ModuleConfig } from "./database-options.js";
 import { typeOrmDataSourceToken } from "./inject-data-source.js";
@@ -94,7 +95,10 @@ export class TypeOrmModule {
 							await dataSource.initialize();
 						}
 					},
-					synchronize: () => dataSource.synchronize(),
+					synchronize: async () => {
+						await new ColumnTypeService(dataSource).convert();
+						await dataSource.synchronize();
+					},
 					seed: async () => module.seed?.(dataSource),
 				},
 			});
