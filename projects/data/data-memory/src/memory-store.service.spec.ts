@@ -6,8 +6,8 @@ import {
 	TrackingUnitOfWork,
 } from "@decohere/data";
 import { describe, expect, it } from "vitest";
-import { mapEntity, MemoryRowStore, MemoryStore } from "../src/index.js";
-import { Book, book, entities, Shelf, shelf } from "./model.js";
+import { mapEntity, MemoryRowStore, MemoryStore } from "./index.js";
+import { Book, book, entities, Shelf, shelf } from "../tests/model.js";
 
 function open() {
 	const store = new MemoryStore(entities);
