@@ -36,7 +36,11 @@
     "design:check": "node projects/ci-tools/src/design/design-check.mjs",
     "forge": "node --import ./tools/register.mjs projects/cli/src/forge.ts",
     "flux": "node --import ./tools/register.mjs projects/cli/src/flux.ts",
-    "test:docker": "vitest run --project docker --silent=passed-only"
+    "test:docker": "vitest run --project docker --silent=passed-only",
+    "intel:up": "curl -sf http://127.0.0.1:11434/api/version >/dev/null 2>&1 && docker compose -f compose.intel.yml up -d || docker compose -f compose.intel.yml --profile ollama up -d",
+    "intel:down": "docker compose -f compose.intel.yml --profile ollama down",
+    "intel:pull": "docker compose -f compose.intel.yml pull",
+    "intel:status": "docker compose -f compose.intel.yml ps"
   },
   "dependencies": {
     "@casl/ability": "^6.8.1",
@@ -68,7 +72,7 @@
   },
   "devDependencies": {
     "@changesets/cli": "^2.29.8",
-    "@decohere/standards": "0.4.0",
+    "@decohere/standards": "github:typesmiths/standards",
     "@swc/types": "^0.1.21",
     "@types/async": "^3.2.25",
     "@types/node": "^22.15.0",
@@ -81,12 +85,12 @@
     "oxlint": "1.87.0",
     "pino-roll": "^4.0.0",
     "prettier": "3.9.10",
-    "vite": "7.3.7",
+    "vite": "^7.3.8",
     "vitest": "^4.1.12"
   },
   "pnpm": {
     "overrides": {
-      "axios": "1.20.0",
+      "axios": "1.23.0",
       "brace-expansion@^2.0.0": "2.1.7",
       "brace-expansion@^4.0.0": "5.0.12",
       "brace-expansion@^5.0.0": "5.0.12",
@@ -96,9 +100,10 @@
       "follow-redirects": "1.16.2",
       "form-data": "4.0.6",
       "glob@^10.0.0": "14.0.4",
-      "js-yaml@^3.0.0": "3.15.2",
-      "js-yaml@^4.0.0": "4.3.2",
+      "js-yaml@^3.0.0": "3.15.3",
+      "js-yaml@^4.0.0": "4.3.3",
       "lodash": "4.18.1",
+      "minimatch@^11.0.0": "11.0.31",
       "nanoid@^3.0.0": "3.3.18",
       "picomatch@^2.0.0": "2.3.2",
       "picomatch@^4.0.0": "4.0.5",
@@ -106,6 +111,7 @@
       "postcss": "8.5.26",
       "ip-address": "10.7.6",
       "uuid@^8.0.0": "11.1.1",
+      "vite@^7.0.0": "7.3.8",
       "yaml@^1.0.0": "1.10.3",
       "source-map-js": "1.2.2",
       "cross-spawn": "7.1.2"

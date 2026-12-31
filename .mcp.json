@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "codebase-intel": {
+      "type": "http",
+      "url": "http://127.0.0.1:8767/mcp",
+      "headers": {
+        "X-Codebase-Root": "/workspace"
+      }
+    }
+  }
+}
