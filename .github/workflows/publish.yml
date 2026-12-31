@@ -289,38 +289,8 @@ jobs:
           echo "::error::Not on npm yet: $UNPUBLISHED. An owner runs pnpm npm:bootstrap --otp <code> $UNPUBLISHED, then reruns this."
           exit 1
 
-  npm:
-    needs: [guard, verify]
-    if: always() && needs.verify.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment: npm-publish
-    permissions:
-      contents: read
-      actions: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.guard.outputs.sha }}
-          fetch-depth: 0
-
-      - uses: ./.github/actions/publish-prepare
-        with:
-          ci_run_id: ${{ needs.guard.outputs.build_run_id }}
-          release_channel: ${{ needs.guard.outputs.release_channel }}
-
-      - name: Publish packages
-        if: needs.verify.outputs.skip_npm != 'true'
-        run: |
-          pnpm forge --log-level info publish --configuration release --channel ${{ needs.guard.outputs.channel }}
-
-      - name: Skip npm (versions already on the registry)
-        if: needs.verify.outputs.skip_npm == 'true'
-        run: echo "skip_npm=true — forge publish not run"
-
   docker:
-    # Alongside npm: the images unpack a local tarball, so they don't need the packages published.
+    # Before npm: the images unpack a local tarball, so they don't need the packages published.
     needs: [guard, verify]
     if: always() && needs.verify.result == 'success'
     runs-on: ubuntu-latest
@@ -376,10 +346,12 @@ jobs:
           docker run --rm --entrypoint decohere "$image" --help
           docker image inspect "${{ needs.verify.outputs.devcontainer_repository }}:${{ needs.verify.outputs.image_tag }}" >/dev/null
 
+      # Once more after a failure: a registry's "unknown blob" has passed on the next try before.
       - name: Push Docker image
         if: needs.verify.outputs.skip_docker != 'true'
         run: |
-          pnpm forge --log-level info docker --configuration release --push
+          pnpm forge --log-level info docker --configuration release --push \
+            || pnpm forge --log-level info docker --configuration release --push
         env:
           FORGE_DOCKER_BUILD_ARGS_JSON: ${{ format('{{"CREATE_VERSION":"{0}"}}', needs.verify.outputs.create_version) }}
           FORGE_DOCKER_EXTRA_TAGS_JSON: ${{ needs.guard.outputs.channel == 'latest' && needs.verify.outputs.repository != '' && format('["{0}:latest","{1}:latest"]', needs.verify.outputs.repository, needs.verify.outputs.devcontainer_repository) || '[]' }}
@@ -399,6 +371,39 @@ jobs:
         run: |
           docker manifest inspect "$CREATE_IMAGE" > /dev/null
           docker manifest inspect "$DEVCONTAINER_IMAGE" > /dev/null
+
+  # Publishing moves npm's dev (or latest) tag at once, so it waits until anyone can read the
+  # images: npm create @decohere@dev then never lands on a version whose scaffolder image is missing.
+  # If a push fails, nothing reaches npm, and dev stays on the last good version.
+  npm:
+    needs: [guard, verify, check-images]
+    if: always() && needs.check-images.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm-publish
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.guard.outputs.sha }}
+          fetch-depth: 0
+
+      - uses: ./.github/actions/publish-prepare
+        with:
+          ci_run_id: ${{ needs.guard.outputs.build_run_id }}
+          release_channel: ${{ needs.guard.outputs.release_channel }}
+
+      - name: Publish packages
+        if: needs.verify.outputs.skip_npm != 'true'
+        run: |
+          pnpm forge --log-level info publish --configuration release --channel ${{ needs.guard.outputs.channel }}
+
+      - name: Skip npm (versions already on the registry)
+        if: needs.verify.outputs.skip_npm == 'true'
+        run: echo "skip_npm=true — forge publish not run"
 
   tag:
     needs: [guard, verify, npm, check-images]

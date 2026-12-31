@@ -133,6 +133,14 @@ describe("publish.yml", () => {
 		expect(needs).toContain("check-images");
 	});
 
+	it("publishes to npm, which moves dev, only once anyone can read the images", () => {
+		const npm = yml.slice(yml.indexOf("\n  npm:"), yml.indexOf("\n  tag:"));
+		const needs = /needs: \[(.+)\]/.exec(npm)?.[1].split(", ");
+
+		expect(needs).toContain("check-images");
+		expect(npm).toMatch(/if: always\(\) && needs\.check-images\.result == 'success'/);
+	});
+
 	it("checks the images with no login, as a stranger would", () => {
 		const job = yml.slice(yml.indexOf("\n  check-images:"), yml.indexOf("\n  tag:"));
 
