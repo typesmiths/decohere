@@ -27,7 +27,7 @@ export type PackageOptions = {
 	project?: string;
 	/** Environments whose config files to include. Default `production`. */
 	env?: string[];
-	/** Apps whose config files to include. Default the project's folder name, when it's a valid name. */
+	/** Apps whose config files to include. Default the project's folder name up to its first dot (`billing.api` → `billing`). */
 	app?: string[];
 };
 
@@ -278,12 +278,7 @@ export class PackageDeployable implements Action<PackageOptions> {
 			);
 		}
 
-		const folderName = path.basename(path.resolve(project.projectRoot));
-		const apps = options.app?.length
-			? options.app
-			: isConfigNamePart(folderName)
-				? [folderName]
-				: [];
+		const apps = options.app?.length ? options.app : this.appFromFolder(project);
 		const envs = options.env?.length ? options.env : [DEFAULT_CONFIG_ENV];
 		const wanted = new Set(configFileNames(apps, envs));
 		const target = path.join(outDir, "config");
@@ -294,11 +289,26 @@ export class PackageDeployable implements Action<PackageOptions> {
 			}
 		}
 		const leftOut = files.filter((name) => !name.startsWith(".") && !wanted.has(name));
+		if (leftOut.length > 0 && apps.length === 0) {
+			throw new ForgeError(
+				`${project.name}: can't tell which app it runs as from its folder, ${path.basename(path.resolve(project.projectRoot))}, so it would leave out ${leftOut.join(", ")}. Name the app with --app <name>, as the app passes it to YamlDataSource.`,
+			);
+		}
 		if (leftOut.length > 0) {
 			this.#logger.info(
 				`${project.name}: config left out for app ${apps.join(", ") || "(none)"}, env ${envs.join(", ")}: ${leftOut.join(", ")}`,
 			);
 		}
+	}
+
+	/**
+	 * The app a project runs as, by default: its folder's name up to the first dot, so both `billing`
+	 * and `billing.api` run as `billing`. None when that isn't a valid name.
+	 */
+	private appFromFolder(project: Project): string[] {
+		const folderName = path.basename(path.resolve(project.projectRoot));
+		const app = folderName.split(".")[0] ?? "";
+		return isConfigNamePart(app) ? [app] : [];
 	}
 
 	/** Copies file contents, never links: a symlink in the output would break outside the image. */

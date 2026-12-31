@@ -27,7 +27,7 @@ export class PackageCommand extends DecohereCommand {
 		);
 		this.option(
 			"--app <name>",
-			"App whose config files to include; repeat for more. Default the project's folder name",
+			"App whose config files to include; repeat for more. Default the project's folder name up to its first dot",
 			collect,
 			[],
 		);

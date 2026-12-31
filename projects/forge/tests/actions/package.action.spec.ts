@@ -15,6 +15,7 @@ const manifests: Record<string, Record<string, unknown>> = {
 	"@app/api": { name: "@app/api", version: "2.0.0", main: "src/main.ts" },
 	"@app/worker": { name: "@app/worker", version: "2.0.0", main: "src/main.ts" },
 	"@app/web": { name: "@app/web", version: "1.0.0" },
+	"@app/host": { name: "@app/host", version: "1.0.0", main: "src/main.ts" },
 	"@app/kernel": {
 		name: "@app/kernel",
 		version: "1.5.0",
@@ -28,6 +29,7 @@ const directories: Record<string, string> = {
 	"@app/worker": "worker",
 	"@app/web": "web",
 	"@app/kernel": "kernel",
+	"@app/host": "host",
 };
 
 /** The `ui` declaration of @app/api in `.decohere.js`; each test sets what it needs. */
@@ -93,6 +95,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	apiUi = undefined;
+	directories["@app/host"] = "host";
 	resetMemfs();
 	vi.restoreAllMocks();
 });
@@ -410,6 +413,42 @@ describe("PackageDeployable", () => {
 				expect(response.message).toContain(name);
 			},
 		);
+
+		describe("for a host in a folder named <app>.<role>", () => {
+			/** Put @app/host in `folder`, with a Dockerfile and release output, and package it. */
+			async function packageHost(folder: string, config: Record<string, string>) {
+				directories["@app/host"] = folder;
+				seed({
+					[`/ws/projects/${folder}/Dockerfile`]: "FROM node",
+					[`/ws/dist/release/projects/${folder}/es6/src/main.js`]: `console.log("host");`,
+					...config,
+				});
+				const response = await action().run({ project: "@app/host" });
+				const dir = `/ws/projects/${folder}/.package/config`;
+				const files = fs.existsSync(dir) ? (fs.readdirSync(dir) as string[]).sort() : [];
+				return { response, files };
+			}
+
+			it("takes the app from the folder's name up to its first dot", async () => {
+				const { response, files } = await packageHost("billing.api", allConfig);
+
+				expect(response.succeeded).toBe(true);
+				expect(files).toEqual([
+					"config.billing.production.yaml",
+					"config.billing.yaml",
+					"config.production.yaml",
+					"config.yaml",
+				]);
+			});
+
+			it("stops, naming the files and --app, when it can't tell the app and would leave config out", async () => {
+				const { response } = await packageHost("billing+v2.api", allConfig);
+
+				expect(response.succeeded).toBe(false);
+				expect(response.message).toContain("config.billing.yaml");
+				expect(response.message).toContain("--app");
+			});
+		});
 
 		it("refuses an app named like an environment", async () => {
 			seed();
