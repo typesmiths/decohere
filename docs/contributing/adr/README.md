@@ -64,6 +64,7 @@ Update the topic's record **in the same PR as the code**: rewrite what no longer
 | [0015](0015-core-devkit-testing.md) | `core` is the runtime base (only `reflect-metadata`, no import side effects); CLI base is `devkit`, test helpers are `testing` | Accepted |
 | [0017](0017-dependency-manifests-from-imports.md) | `forge dependencies sync` writes package manifests from imports; the root owns every version; peers are declared by name | Accepted |
 | [0018](0018-flux-run-loads-only-what-running-needs.md) | `flux run` loads only what running a file needs: no TypeScript compiler, no rxjs, `@decohere/forge/transpile` not the whole of forge; Node's compile cache on; no bundler yet | Accepted |
+| [0028](0028-dev-only-code.md) | Dev-only code lives in `*.dev.ts` or `dev/`; `Release` excludes it, release builds/typechecks fail if shipped code imports it, and `flux serve` boots a sibling `main.dev.ts` by default (`--no-dev` boots `main.ts`) | Accepted |
 
 ### Data
 

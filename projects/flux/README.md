@@ -134,8 +134,26 @@ Ctrl+C (SIGINT) or SIGTERM (Docker, CI, process managers) disposes the entry, th
 | `--configuration <name>` | `debug` | Build configuration name (not a file path) |
 | `--project <name>` | first discovered package | Single package name to serve (not with slices) |
 | `--reboot-debounce-ms <ms>` | `250` | Quiet window after the last affecting save before a reboot. See [Reboot debounce](#reboot-debounce) before raising it. |
+| `--no-dev` | off (boots `main.dev.ts` when present) | Boot `package.json` `main` directly, skipping a sibling `main.dev.ts` entrypoint. |
 
 On a watched change that reaches a served entry, Flux invalidates that subgraph, calls `asyncDispose` on the previous default export, and re-imports. Rapid saves are trailing-debounced and serialized (overlapping dispose cannot run). A change that never reaches an entry does nothing. Each reboot logs `flux reboot` / `flux ready` at info (project names, triggering files, elapsed ms) so the event stays visible when the app boot is chatty. File-watch detail stays at trace.
+
+### Dev entrypoint (`main.dev.ts`)
+
+Keep `src/main.ts` pure production composition. When a sibling `src/main.dev.ts` (or `main.dev.tsx`) exists, `flux serve` boots it automatically with full HMR, and Forge's `Release` configuration excludes `*.dev.ts` and `dev/**` from production builds and packages ([ADR 0028](../../docs/contributing/adr/0028-dev-only-code.md)):
+
+```ts
+// src/main.dev.ts — excluded from release builds and packages
+import { configureHttp } from "@decohere/http";
+import { createApp } from "./app.js";
+import { DevAuthController } from "./dev/dev-auth.controller.js";
+
+const app = await createApp(configureHttp({ controllers: [DevAuthController] }));
+await app.start({ port: Number(process.env.PORT ?? 3000) });
+export default app;
+```
+
+Pass `--no-dev` (`flux serve --no-dev`) to skip `main.dev.ts` and boot `src/main.ts` directly when testing exact production wiring locally.
 
 ### Reboot debounce
 

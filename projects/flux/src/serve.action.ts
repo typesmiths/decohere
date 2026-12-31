@@ -17,6 +17,8 @@ export type ServeOptions = {
 	/** One or more module directory tokens (`funding`, `shell`, `projects/funding`). */
 	slices?: string[];
 	rebootDebounceMs?: number;
+	/** Boot a sibling `main.dev.ts` when present. Defaults to `true`; `false` via `--no-dev`. */
+	dev?: boolean;
 };
 
 @injectable()
@@ -44,6 +46,7 @@ export class ServeAction implements Action<ServeOptions> {
 			buildConfig: options.configuration,
 			project: options.project,
 			rebootDebounceMs: options.rebootDebounceMs,
+			dev: options.dev,
 		});
 		return ActionResponse.Blocking(ServeAction.name);
 	}
@@ -87,6 +90,7 @@ export class ServeAction implements Action<ServeOptions> {
 				buildConfig: options.configuration,
 				projects: classified.flux.map((p) => p.name),
 				rebootDebounceMs: options.rebootDebounceMs,
+				dev: options.dev,
 			});
 		}
 

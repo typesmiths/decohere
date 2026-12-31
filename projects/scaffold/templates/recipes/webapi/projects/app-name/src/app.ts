@@ -1,5 +1,5 @@
 import { config, EnvDataSource, YamlDataSource } from "@decohere/config";
-import { Builder } from "@decohere/core/hosting";
+import { Builder, type BuilderPlugin } from "@decohere/core/hosting";
 import { ServiceContainerBuilder } from "@decohere/crucible";
 import { health, http } from "@decohere/http";
 import { FastifyProvider } from "@decohere/http-fastify";
@@ -8,8 +8,8 @@ import { pino } from "@decohere/scribe-pino";
 import { HelloController } from "./controllers/hello.controller.js";
 import { SampleService } from "./services/sample.service.js";
 
-/** Builds the app and starts nothing: main.ts starts it, and tests and tools use it as built. */
-export function createApp() {
+/** Builds the app and starts nothing: main.ts starts it, and tests and dev entrypoints can layer plugins. */
+export function createApp(...plugins: BuilderPlugin[]) {
 	// Pretty lines and rolling files on a developer's machine; JSON on stdout in production.
 	const development = process.env.NODE_ENV !== "production";
 	scribe.use(
@@ -31,5 +31,6 @@ export function createApp() {
 		.withServices((services) => {
 			services.registerSingleton(SampleService);
 		})
+		.use(...plugins)
 		.build();
 }

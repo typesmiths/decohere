@@ -35,6 +35,8 @@ export type FluxServeOptions = {
 	 * Raise this for agent save trains.
 	 */
 	rebootDebounceMs?: number;
+	/** Boot a sibling `main.dev.ts` when present. Defaults to `true`; set `false` for `--no-dev`. */
+	dev?: boolean;
 };
 
 /** Process-level one-shot loader so a second `run()` reconfigures instead of stacking hooks. */
@@ -64,6 +66,7 @@ async function serve(options: FluxServeOptions = {}): Promise<HotReloadServer> {
 		projects: options.projects,
 		workspace: options.workspace,
 		rebootDebounceMs: options.rebootDebounceMs,
+		dev: options.dev,
 	});
 	return server;
 }
