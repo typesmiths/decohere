@@ -5,13 +5,13 @@ const { PoolMock, queryMock } = vi.hoisted(() => {
 	const queryMock = vi.fn();
 	const PoolMock = vi.fn(function Pool(
 		this: {
-			connect: () => Promise<{ release: () => void }>;
+			connect: () => Promise<{ query: typeof queryMock; release: () => void }>;
 			query: typeof queryMock;
 			end: () => Promise<void>;
 		},
 		_options: unknown,
 	) {
-		this.connect = async () => ({ release() {} });
+		this.connect = async () => ({ query: queryMock, release() {} });
 		this.query = queryMock;
 		this.end = async () => {};
 		return this;

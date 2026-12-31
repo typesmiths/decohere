@@ -21,8 +21,9 @@ const SHARED_FIELDS = ["auth", "adminUser", "migrateUsername"] as const;
 /**
  * Check every data source's auth and `synchronize`, then create the databases, roles and schemas of those that
  * bootstrap. Data sources on the same server and database are bootstrapped once, one after the
- * other: in parallel they would race to create the same database and roles. Running it again
- * changes nothing.
+ * other: in parallel they would race to create the same database and roles. Other processes
+ * bootstrapping the same server wait for each other on an advisory lock, for the same reason.
+ * Running it again changes nothing.
  *
  * A provider given `database: postgres` runs it as `postgres.bootstrap`; runners and scripts that open their own
  * connection can call it directly.
@@ -46,18 +47,20 @@ export async function bootstrapDataSources(
 		const [first] = group;
 		await using server = new PostgresServerManager(options.applicationName, first);
 		await server.connect();
-		await server.initializeDatabase(first.database);
-		for (const info of group) {
-			await server.provisionRoles({
-				database: info.database,
-				appUsername: info.username,
-				appPassword: info.password,
-				migrateUsername: info.migrateUsername,
-				migratePassword: info.migratePassword,
-				allowAppDdl: info.synchronize === true,
-				schema: info.schema,
-			});
-		}
+		await server.exclusively(async () => {
+			await server.initializeDatabase(first.database);
+			for (const info of group) {
+				await server.provisionRoles({
+					database: info.database,
+					appUsername: info.username,
+					appPassword: info.password,
+					migrateUsername: info.migrateUsername,
+					migratePassword: info.migratePassword,
+					allowAppDdl: info.synchronize === true,
+					schema: info.schema,
+				});
+			}
+		});
 	}
 }
 
