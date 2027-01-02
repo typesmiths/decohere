@@ -93,7 +93,9 @@ function parseSource({ name, text }: ConfigSource): Tree | undefined {
 		parsed = parse(text);
 	} catch (error) {
 		const reason = error instanceof Error ? error.message : String(error);
-		throw new ConfigurationError(`Cannot parse config file ${name}: ${reason}`);
+		throw new ConfigurationError(`Cannot parse config file ${name}: ${reason}`, {
+			cause: error,
+		});
 	}
 	if (parsed == null) {
 		return undefined;
