@@ -248,6 +248,20 @@ describe("YAML config: merge the files first, then resolve ${VAR}", () => {
 			/config\.dev\.yaml/,
 		);
 	});
+
+	it("keeps the YAML parser error as the cause when a file cannot be parsed", () => {
+		let failure: unknown;
+		try {
+			resolveYamlConfig([file("config.dev.yaml", "a: [unclosed\n")]);
+		} catch (error) {
+			failure = error;
+		}
+
+		expect(failure).toBeInstanceOf(ConfigurationError);
+		const cause = (failure as Error).cause;
+		expect(cause).toBeInstanceOf(Error);
+		expect((failure as Error).message).toContain((cause as Error).message);
+	});
 });
 
 describe("YamlDataSource reads config.yaml then config.<env>.yaml", () => {
